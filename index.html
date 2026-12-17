@@ -599,6 +599,19 @@ tr:hover td{background:#fafafa}
           <div class="sc"><div class="lb">Maturing Soon</div><div class="vl" id="fd-soon" style="color:#92400e">0</div><div class="sb">Within 30 days</div></div>
           <div class="sc"><div class="lb">Matured</div><div class="vl" id="fd-matured" style="color:#991b1b">0</div><div class="sb">Awaiting renewal</div></div>
         </div>
+        <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="fd-fy-filter" onchange="filterFD()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:170px">
+            <option value="all">All Financial Years</option>
+          </select>
+          <select id="fd-status-filter" onchange="filterFD()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff">
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="matured">Matured</option>
+            <option value="renewed">Renewed</option>
+            <option value="closed">Closed</option>
+          </select>
+          <button class="btn" onclick="clearFDFilters()" style="padding:7px 12px;font-size:11px"><i class="ti ti-x"></i> Clear</button>
+        </div>
         <div class="card">
           <div class="card-head">
             <h3 id="fd-lbl">Fixed Deposits</h3>
@@ -4781,42 +4794,78 @@ let fdList = [], editFDIdx = -1;
 async function renderFD() {
   try {
     fdList = await GET('fixed_deposits', `?society_id=eq.${CS.id}&order=maturity_date`);
-
-    // Stats
-    const total    = fdList.reduce((s,f)=>s+Number(f.amount||0), 0);
-    const soon     = fdList.filter(f=>f.status==='active' && daysUntil(f.maturity_date)<=30 && daysUntil(f.maturity_date)>=0).length;
-    const matured  = fdList.filter(f=>f.status==='matured' || (f.status==='active' && daysUntil(f.maturity_date)<0)).length;
-    $('fd-count').textContent   = fdList.length;
-    $('fd-total').textContent   = '₹'+total.toLocaleString('en-IN');
-    $('fd-soon').textContent    = soon;
-    $('fd-matured').textContent = matured;
-    $('fd-lbl').textContent     = fdList.length + ' Fixed Deposit' + (fdList.length!==1?'s':'');
-
-    const tb = $('fd-tbody');
-    if (!fdList.length) { tb.innerHTML='<tr><td colspan="11" class="empty">No Fixed Deposits added yet</td></tr>'; return; }
-
-    tb.innerHTML = fdList.map((f,i) => {
-      const d = daysUntil(f.maturity_date);
-      const statusColor = f.status==='active'&&d<0?'#991b1b':f.status==='active'&&d<=30?'#92400e':f.status==='active'?'#16a34a':f.status==='matured'?'#991b1b':'#64748b';
-      const displayStatus = f.status==='active'&&d<0 ? 'Matured' : f.status;
-      return `<tr>
-        <td style="font-weight:600">${f.bank_name||'—'}</td>
-        <td style="font-size:11px;font-family:monospace">${f.fd_number||'—'}</td>
-        <td style="font-weight:600;color:#2563eb">₹${Number(f.amount||0).toLocaleString('en-IN')}</td>
-        <td style="font-weight:600;color:#16a34a">${f.interest_rate||'—'}%</td>
-        <td style="font-size:11px">${f.start_date||'—'}</td>
-        <td style="font-size:11px;font-weight:600;color:${d<=30&&d>=0?'#92400e':d<0?'#991b1b':'inherit'}">${f.maturity_date||'—'}</td>
-        <td style="font-size:11px">${f.tenure||'—'}</td>
-        <td style="font-weight:600">₹${Number(f.maturity_amount||0).toLocaleString('en-IN')}</td>
-        <td><span class="badge" style="background:${statusColor}20;color:${statusColor};border:1px solid ${statusColor}40;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600">${displayStatus.toUpperCase()}</span></td>
-        <td style="font-size:11px;color:#64748b">${f.notes||'—'}</td>
-        <td style="white-space:nowrap">
-          <button class="ab" onclick="openFDModal(${i})" title="Edit"><i class="ti ti-edit"></i></button>
-          <button class="ab" onclick="deleteFD('${f.id}')" style="color:#ef4444" title="Delete"><i class="ti ti-trash"></i></button>
-        </td>
-      </tr>`;
-    }).join('');
+    // Populate FY filter (FY of FD start date)
+    const fySet = [...new Set(fdList.map(f=>getIndianFY(f.start_date)).filter(Boolean))].sort().reverse();
+    const fyEl = $('fd-fy-filter');
+    if (fyEl) {
+      const cur = fyEl.value;
+      fyEl.innerHTML = '<option value="all">All Financial Years</option>' +
+        fySet.map(fy=>`<option value="${fy}" ${fy===cur?'selected':''}>FY ${fy}</option>`).join('');
+    }
+    filterFD();
   } catch(e) { toast('Error: '+e.message, false); }
+}
+
+function getFilteredFDs() {
+  const fy = $('fd-fy-filter')?.value || 'all';
+  const st = $('fd-status-filter')?.value || 'all';
+  return fdList.filter(f => {
+    if (fy !== 'all' && getIndianFY(f.start_date) !== fy) return false;
+    if (st !== 'all') {
+      const isMatured = f.status==='matured' || (f.status==='active' && daysUntil(f.maturity_date)<0);
+      if (st==='matured') { if (!isMatured) return false; }
+      else if (st==='active') { if (!(f.status==='active' && !isMatured)) return false; }
+      else if (f.status !== st) return false;
+    }
+    return true;
+  });
+}
+
+function filterFD() {
+  const list = getFilteredFDs();
+  const fy = $('fd-fy-filter')?.value || 'all';
+  const total   = list.reduce((s,f)=>s+Number(f.amount||0), 0);
+  const soon    = list.filter(f=>f.status==='active' && daysUntil(f.maturity_date)<=30 && daysUntil(f.maturity_date)>=0).length;
+  const matured = list.filter(f=>f.status==='matured' || (f.status==='active' && daysUntil(f.maturity_date)<0)).length;
+  $('fd-count').textContent   = list.length;
+  $('fd-total').textContent   = '₹'+total.toLocaleString('en-IN');
+  $('fd-soon').textContent    = soon;
+  $('fd-matured').textContent = matured;
+  $('fd-lbl').textContent     = list.length + ' Fixed Deposit' + (list.length!==1?'s':'') + (fy!=='all' ? ' — FY '+fy : '');
+
+  const tb = $('fd-tbody');
+  if (!list.length) { tb.innerHTML='<tr><td colspan="11" class="empty">No Fixed Deposits found for selected filters</td></tr>'; return; }
+
+  tb.innerHTML = list.map(f => {
+    const i = fdList.indexOf(f);
+    const d = daysUntil(f.maturity_date);
+    const statusColor = f.status==='active'&&d<0?'#991b1b':f.status==='active'&&d<=30?'#92400e':f.status==='active'?'#16a34a':f.status==='matured'?'#991b1b':'#64748b';
+    const displayStatus = f.status==='active'&&d<0 ? 'Matured' : (f.status||'active');
+    const fyTag = getIndianFY(f.start_date);
+    return `<tr>
+      <td style="font-weight:600">${f.bank_name||'—'}</td>
+      <td style="font-size:11px;font-family:monospace">${f.fd_number||'—'}</td>
+      <td style="font-weight:600;color:#2563eb">₹${Number(f.amount||0).toLocaleString('en-IN')}</td>
+      <td style="font-weight:600;color:#16a34a">${f.interest_rate||'—'}%</td>
+      <td style="font-size:11px">${f.start_date||'—'}${fyTag?`<br><span style="font-size:9px;color:#94a3b8">FY ${fyTag}</span>`:''}</td>
+      <td style="font-size:11px;font-weight:600;color:${d<=30&&d>=0?'#92400e':d<0?'#991b1b':'inherit'}">${f.maturity_date||'—'}</td>
+      <td style="font-size:11px">${f.tenure||'—'}</td>
+      <td style="font-weight:600">₹${Number(f.maturity_amount||0).toLocaleString('en-IN')}</td>
+      <td><span class="badge" style="background:${statusColor}20;color:${statusColor};border:1px solid ${statusColor}40;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600">${displayStatus.toUpperCase()}</span></td>
+      <td style="font-size:11px;color:#64748b">${f.notes||'—'}</td>
+      <td style="white-space:nowrap">
+        <button class="ab" onclick="openFDModal(${i})" title="Edit"><i class="ti ti-edit"></i></button>
+        <button class="ab" onclick="deleteFD('${f.id}')" style="color:#ef4444" title="Delete"><i class="ti ti-trash"></i></button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function clearFDFilters() {
+  const fy=$('fd-fy-filter'), st=$('fd-status-filter');
+  if (fy) fy.value='all';
+  if (st) st.value='all';
+  filterFD();
 }
 
 function calcFDMaturity() {
@@ -4919,10 +4968,10 @@ async function deleteFD(id) {
 }
 
 function exportFDCSV() {
-  const rows = [['Bank','Branch','FD Number','Amount','Interest Rate','Start Date','Maturity Date','Tenure','Maturity Amount','Interest Type','Status','Auto Renewal','Nominee','Notes']];
-  fdList.forEach(f=>rows.push([
+  const rows = [['Bank','Branch','FD Number','Amount','Interest Rate','Start Date','Financial Year','Maturity Date','Tenure','Maturity Amount','Interest Type','Status','Auto Renewal','Nominee','Notes']];
+  getFilteredFDs().forEach(f=>rows.push([
     f.bank_name||'', f.branch||'', f.fd_number||'',
-    f.amount||'', f.interest_rate||'', f.start_date||'',
+    f.amount||'', f.interest_rate||'', f.start_date||'', getIndianFY(f.start_date)||'',
     f.maturity_date||'', f.tenure||'', f.maturity_amount||'',
     f.interest_type||'', f.status||'', f.auto_renewal||'',
     f.nominee||'', f.notes||''
