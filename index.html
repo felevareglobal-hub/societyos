@@ -2015,7 +2015,7 @@ let duesF='all', svcF='all', amenF='all', notF='all';
 const $  = id => document.getElementById(id);
 const fv = id => ($( id)||{value:''}).value;
 const sv = (id,v) => { const e=$(id); if(e) e.value=v||''; };
-function toast(msg,ok=true){ const t=$('toast'); t.textContent=msg; t.style.background=ok?'#0f172a':'#991b1b'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2800); }
+function toast(msg,ok=true){ const t=$('toast'); t.textContent=msg; t.style.background=ok?'#0f172a':'#991b1b'; t.classList.add('show'); clearTimeout(window._toastT); window._toastT=setTimeout(()=>t.classList.remove('show'), ok?2800:9000); }
 function openModal(id)  { $(id).classList.add('show'); }
 function closeModal(id) { $(id).classList.remove('show'); }
 function daysUntil(d)   { if(!d) return 9999; return Math.ceil((new Date(d)-new Date())/86400000); }
