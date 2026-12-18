@@ -171,6 +171,73 @@ tr:hover td{background:#fafafa}
   .sc .vl{ font-size:18px; }
   .content{ padding:10px; }
 }
+
+/* ===== DASHBOARD (colourful + clickable) ===== */
+.dash-hero{position:relative;overflow:hidden;border-radius:16px;padding:22px 24px;margin-bottom:18px;color:#fff;background:linear-gradient(120deg,#1a3c6e 0%,#2563eb 55%,#7c3aed 100%);box-shadow:0 8px 24px rgba(37,99,235,.25)}
+.dash-hero:before,.dash-hero:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.09)}
+.dash-hero:before{width:220px;height:220px;right:-50px;top:-90px}
+.dash-hero:after{width:140px;height:140px;right:130px;bottom:-80px}
+.dash-hero h2{font-size:21px;font-weight:700;margin:0 0 4px;position:relative}
+.dash-hero p{margin:0;font-size:12px;opacity:.88;position:relative}
+.dash-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;position:relative}
+.dash-chip{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;backdrop-filter:blur(4px)}
+.dash-sec{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#64748b;margin:4px 2px 10px}
+.dash-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:14px;margin-bottom:20px}
+.dash-tiles.six{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.dash-tile{position:relative;overflow:hidden;border-radius:14px;padding:16px 16px 14px;color:#fff;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;box-shadow:0 4px 14px rgba(15,23,42,.12);outline:none;user-select:none}
+.dash-tile:hover{transform:translateY(-4px);box-shadow:0 12px 26px rgba(15,23,42,.22)}
+.dash-tile:focus-visible{box-shadow:0 0 0 3px #fff,0 0 0 6px #2563eb}
+.dash-tile:active{transform:translateY(-1px)}
+.dash-tile:after{content:"";position:absolute;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.12);right:-30px;bottom:-40px}
+.dash-tile .ic{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:12px}
+.dash-tile .nm{font-size:27px;font-weight:800;line-height:1.1;letter-spacing:-.5px}
+.dash-tile .lbl{font-size:12px;font-weight:600;margin-top:4px;opacity:.95}
+.dash-tile .sub{font-size:10.5px;opacity:.82;margin-top:2px;min-height:14px}
+.dash-tile .go{position:absolute;right:14px;top:14px;font-size:16px;opacity:.7;transition:transform .15s,opacity .15s;z-index:1}
+.dash-tile:hover .go{transform:translateX(3px);opacity:1}
+.dash-tile .lk{position:absolute;right:14px;bottom:12px;font-size:10px;background:rgba(0,0,0,.28);padding:2px 8px;border-radius:10px;z-index:1}
+.g-blue{background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
+.g-amber{background:linear-gradient(135deg,#eab308,#a16207)}
+.g-green{background:linear-gradient(135deg,#22c55e,#15803d)}
+.g-indigo{background:linear-gradient(135deg,#818cf8,#4338ca)}
+.g-purple{background:linear-gradient(135deg,#c084fc,#7e22ce)}
+.g-orange{background:linear-gradient(135deg,#fb923c,#c2410c)}
+.g-teal{background:linear-gradient(135deg,#2dd4bf,#0f766e)}
+.g-pink{background:linear-gradient(135deg,#f472b6,#be185d)}
+.g-red{background:linear-gradient(135deg,#f87171,#b91c1c)}
+.g-slate{background:linear-gradient(135deg,#94a3b8,#475569)}
+.dash-row2{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:20px}
+.dash-row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.dash-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden}
+.dash-card-h{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #f1f5f9;font-size:13px;font-weight:700;color:#0f172a}
+.dash-card-h a{font-size:11px;font-weight:600;color:#2563eb;cursor:pointer;text-decoration:none}
+.dash-card-h a:hover{text-decoration:underline}
+.dash-card-b{padding:6px 16px 10px}
+.dash-bar{height:4px}
+.dash-donut-wrap{display:flex;gap:22px;align-items:center;padding:16px;flex-wrap:wrap}
+.dash-donut{width:150px;height:150px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.dash-donut-in{width:104px;height:104px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px #f1f5f9}
+.dash-donut-in b{font-size:24px;color:#0f172a}
+.dash-donut-in span{font-size:10px;color:#64748b}
+.dash-legend{flex:1;min-width:170px;display:flex;flex-direction:column;gap:8px}
+.dash-leg{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;border:1px solid #f1f5f9;transition:background .12s,border-color .12s}
+.dash-leg:hover{background:#f8fafc;border-color:#e2e8f0}
+.dash-leg i{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+.dash-leg .t{font-size:12px;font-weight:600;color:#0f172a;flex:1}
+.dash-leg .v{font-size:12px;font-weight:700;color:#334155}
+.dash-qa{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
+.dash-qa button{display:flex;align-items:center;gap:8px;padding:12px;border:none;border-radius:11px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;text-align:left;transition:transform .12s,box-shadow .12s;font-family:inherit}
+.dash-qa button:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(15,23,42,.2)}
+.dash-qa button i{font-size:18px}
+.dash-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid #f1f5f9;font-size:12px;cursor:pointer;border-radius:8px;transition:background .12s}
+.dash-row:last-child{border-bottom:none}
+.dash-row:hover{background:#f8fafc}
+.dash-row .a{font-weight:600;color:#0f172a}
+.dash-row .b{font-size:10.5px;color:#94a3b8;margin-top:1px}
+.dash-pill{font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.dash-empty{padding:18px 6px;text-align:center;font-size:12px;color:#16a34a}
+@media(max-width:900px){.dash-row2{grid-template-columns:1fr}}
+@media(max-width:600px){.dash-hero{padding:16px}.dash-hero h2{font-size:17px}.dash-tiles{grid-template-columns:1fr 1fr;gap:10px}.dash-tile{padding:13px}.dash-tile .nm{font-size:21px}.dash-donut{margin:0 auto}}
 </style>
 </head>
 <body>
@@ -289,16 +356,7 @@ tr:hover td{background:#fafafa}
 
       <!-- DASHBOARD -->
       <div class="page show" id="page-dashboard">
-        <div class="stats">
-          <div class="sc"><div class="lb" id="s1l">Societies</div><div class="vl" id="s1v">0</div><div class="sb" id="s1s">Registered</div></div>
-          <div class="sc"><div class="lb">Members</div><div class="vl" id="s2v">0</div><div class="sb">In this society</div></div>
-          <div class="sc"><div class="lb">Dues Pending</div><div class="vl" id="s3v">0</div><div class="sb">Outstanding</div></div>
-          <div class="sc"><div class="lb">Expiring Soon</div><div class="vl" id="s4v">0</div><div class="sb">Services within 30d</div></div>
-        </div>
-        <div class="tw">
-          <div class="card"><div class="card-head"><h3>Services Expiring Soon</h3></div><div class="card-body" id="d-exp"><p class="empty">No expirations</p></div></div>
-          <div class="card"><div class="card-head"><h3>Open Complaints</h3></div><div class="card-body" id="d-comp"><p class="empty">No complaints</p></div></div>
-        </div>
+        <div id="dash-root"></div>
       </div>
 
       <!-- SOCIETIES -->
@@ -2691,16 +2749,171 @@ async function deleteAdmin(id) {
 // ═══════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════
+function dashEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function dashINR(n){ return '₹'+Math.round(Number(n)||0).toLocaleString('en-IN'); }
+
+// Click helper: open a page, optionally pre-selecting a filter chip (e.g. 'dues-pending')
+function dashGo(page, filter) {
+  goPage(page);
+  if (filter) {
+    const modKey = page;
+    const allowed = CU?.role==='master' || (typeof hasModule==='function' && hasModule(modKey));
+    if (allowed) {
+      const chip = document.querySelector('.fc[data-filter="'+filter+'"]');
+      if (chip) chip.click();
+    }
+  }
+}
+function dashQuick(page, opener) {
+  goPage(page);
+  setTimeout(()=>{ try { window[opener](-1); } catch(e){} }, page==='invoices' ? 700 : 150);
+}
+
+function dashTile(cls, icon, value, label, sub, page, filter, locked) {
+  const f = filter ? `'${filter}'` : 'null';
+  return `<div class="dash-tile ${cls}" role="button" tabindex="0" title="Open ${dashEsc(label)}"
+      onclick="dashGo('${page}',${f})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+      <i class="ti ti-arrow-up-right go"></i>
+      <div class="ic"><i class="ti ${icon}"></i></div>
+      <div class="nm">${value}</div>
+      <div class="lbl">${dashEsc(label)}</div>
+      <div class="sub">${sub||''}</div>
+      ${locked?'<span class="lk">🔒 Upgrade</span>':''}
+    </div>`;
+}
+
 function refreshDashboard() {
-  if (CU?.role==='master'){$('s1l').textContent='Societies';$('s1v').textContent=allSocs.length;$('s1s').textContent='Registered';}
-  else{$('s1l').textContent='Units';$('s1v').textContent=CS?.total_units||'—';$('s1s').textContent='Total flats';}
-  $('s2v').textContent=members.length;
-  $('s3v').textContent=dues.filter(d=>d.status==='pending'||d.status==='overdue').length;
-  const exp=services.filter(s=>daysUntil(s.expiry_date)<=30&&daysUntil(s.expiry_date)>=0);
-  $('s4v').textContent=exp.length;
-  $('d-exp').innerHTML=exp.length?'<table style="width:100%;border-collapse:collapse;font-size:12px">'+exp.slice(0,5).map(s=>{const d=daysUntil(s.expiry_date);return`<tr><td style="padding:5px 0;font-weight:600">${s.name}</td><td><span class="badge ${d<=7?'br':'ba'}">${d}d left</span></td></tr>`;}).join('')+'</table>':'<p class="empty">No expirations</p>';
-  const oc=notices.filter(n=>n.type==='complaint'&&n.status==='open');
-  $('d-comp').innerHTML=oc.length?oc.slice(0,4).map(n=>`<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12px"><div style="font-weight:600">${n.title}</div><div style="font-size:10px;color:#94a3b8">${n.flat||'General'}</div></div>`).join(''):'<p class="empty" style="color:#16a34a">✓ No open complaints</p>';
+  const root = $('dash-root');
+  if (!root) return;
+  const isMaster = CU?.role === 'master';
+  const lock = m => !isMaster && typeof hasModule==='function' && !hasModule(m);
+  const now = new Date();
+  const hr = now.getHours();
+  const greet = hr<12 ? 'Good morning' : hr<17 ? 'Good afternoon' : 'Good evening';
+  const dateStr = now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const fyLabel = (typeof currentFY==='function') ? currentFY() : '';
+  const planName = CS?.plan ? String(CS.plan).toUpperCase() : '';
+
+  let html = `<div class="dash-hero">
+      <h2>${greet}, ${dashEsc((CU?.name||'').split(' ')[0]||'there')} 👋</h2>
+      <p>${CS ? dashEsc(CS.name) : (isMaster ? 'Platform overview — select a society from the sidebar to see its details' : '')}</p>
+      <div class="dash-chips">
+        <span class="dash-chip"><i class="ti ti-calendar"></i> ${dateStr}</span>
+        ${fyLabel?`<span class="dash-chip"><i class="ti ti-report-money"></i> FY ${fyLabel}</span>`:''}
+        ${isMaster?'<span class="dash-chip"><i class="ti ti-shield-check"></i> Master Admin</span>':(planName?`<span class="dash-chip"><i class="ti ti-crown"></i> ${planName} PLAN</span>`:'')}
+      </div>
+    </div>`;
+
+  // ── Master: platform tiles ──
+  if (isMaster) {
+    const cnt = p => allSocs.filter(s=>(s.plan||'basic')===p).length;
+    const soon = allSocs.filter(s=>s.plan_expiry && daysUntil(s.plan_expiry)<=30 && daysUntil(s.plan_expiry)>=0).length;
+    html += `<div class="dash-sec">Platform overview</div><div class="dash-tiles six">` +
+      dashTile('g-indigo','ti-building-skyscraper',allSocs.length,'Societies','Registered on SocietyOS','societies') +
+      dashTile('g-purple','ti-crown',cnt('premium'),'Premium','Societies on Premium','societies') +
+      dashTile('g-blue','ti-star',cnt('standard'),'Standard','Societies on Standard','societies') +
+      dashTile('g-slate','ti-circle',cnt('basic'),'Basic','Societies on Basic','societies') +
+      dashTile('g-orange','ti-clock-exclamation',soon,'Plans Expiring','Within 30 days','payments') +
+      dashTile('g-red','ti-user-plus','<span id="dash-req-count">…</span>','Sign-up Requests','Awaiting approval','signup-requests') +
+      `</div>`;
+    GET('signup_requests','?status=eq.pending&select=id').then(r=>{ const el=$('dash-req-count'); if(el) el.textContent=r.length; }).catch(()=>{ const el=$('dash-req-count'); if(el) el.textContent='—'; });
+  }
+
+  // ── Society data ──
+  if (CS) {
+    const amt = d => Number(d.amount||0)+Number(d.late_fee||0)-Number(d.discount||0);
+    const ym = now.toISOString().slice(0,7);
+    const paid = dues.filter(d=>d.status==='paid');
+    const pend = dues.filter(d=>d.status==='pending');
+    const over = dues.filter(d=>d.status==='overdue');
+    const sum = a => a.reduce((s,d)=>s+amt(d),0);
+    const paidAmt=sum(paid), pendAmt=sum(pend), overAmt=sum(over), totAmt=paidAmt+pendAmt+overAmt;
+    const unpaid = dues.filter(d=>d.status!=='paid');
+    const pastDue = unpaid.filter(d=>d.due_date && daysUntil(d.due_date)<0).length;
+    const monthPaid = paid.filter(d=>(d.paid_date||'').startsWith(ym));
+    const rate = totAmt>0 ? Math.round(paidAmt/totAmt*100) : 0;
+    const exp = services.filter(s=>s.expiry_date && daysUntil(s.expiry_date)<=30 && daysUntil(s.expiry_date)>=0)
+                        .sort((a,b)=>daysUntil(a.expiry_date)-daysUntil(b.expiry_date));
+    const oc  = notices.filter(n=>n.type==='complaint' && n.status==='open');
+    const activeTen = tenants.filter(t=>!t.status || t.status==='active').length;
+    const units = CS.total_units;
+
+    html += `<div class="dash-sec">${isMaster?'Society — '+dashEsc(CS.name):'Society overview'}</div><div class="dash-tiles">` +
+      dashTile('g-blue','ti-users',members.length,'Members', units?`of ${units} units`:'Registered residents','members') +
+      dashTile('g-amber','ti-receipt-2',dashINR(pendAmt+overAmt),'Dues Pending', `${unpaid.length} unpaid${pastDue?` • ${pastDue} past due date`:''}`,'dues','dues-all') +
+      dashTile('g-green','ti-cash',dashINR(sum(monthPaid)),'Collected This Month', `${monthPaid.length} payment${monthPaid.length!==1?'s':''}`,'dues','dues-paid') +
+      dashTile('g-indigo','ti-chart-pie',rate+'%','Collection Rate','Paid vs total dues','dues','dues-all') +
+      dashTile('g-purple','ti-message-report',oc.length,'Open Complaints', oc.length?'Need attention':'All clear ✓','notices','not-complaint') +
+      dashTile('g-orange','ti-calendar-time',exp.length,'Services Expiring','Within 30 days','services','svc-expiring',lock('services')) +
+      dashTile('g-teal','ti-home-2',activeTen,'Active Tenants',`${tenants.length} on record`,'tenants',null,lock('tenants')) +
+      dashTile('g-pink','ti-building-community',amenities.length,'Amenities',`${amenities.filter(a=>a.status==='operational').length} operational`,'amenities',null,lock('amenities')) +
+      `</div>`;
+
+    // ── Donut + quick actions ──
+    const pc = x => totAmt>0 ? x/totAmt*100 : 0;
+    const p1=pc(paidAmt), p2=p1+pc(pendAmt);
+    const ring = totAmt>0
+      ? `conic-gradient(#16a34a 0 ${p1}%, #f59e0b ${p1}% ${p2}%, #ef4444 ${p2}% 100%)`
+      : 'conic-gradient(#e2e8f0 0 100%)';
+    const leg = (color,label,val,count,filter) => `<div class="dash-leg" onclick="dashGo('dues','${filter}')" title="View ${label} dues">
+        <i style="background:${color}"></i><span class="t">${label} <span style="color:#94a3b8;font-weight:500">(${count})</span></span><span class="v">${dashINR(val)}</span></div>`;
+    const qa = (cls,icon,label,onclick,locked) => `<button class="${cls}" onclick="${onclick}"><i class="ti ${icon}"></i>${label}${locked?' 🔒':''}</button>`;
+
+    html += `<div class="dash-row2">
+      <div class="dash-card">
+        <div class="dash-card-h">Dues Collection<a onclick="dashGo('dues','dues-all')">View all →</a></div>
+        <div class="dash-donut-wrap">
+          <div class="dash-donut" style="background:${ring}"><div class="dash-donut-in"><b>${totAmt>0?rate+'%':'—'}</b><span>${totAmt>0?'collected':'no dues yet'}</span></div></div>
+          <div class="dash-legend">
+            ${leg('#16a34a','Paid',paidAmt,paid.length,'dues-paid')}
+            ${leg('#f59e0b','Pending',pendAmt,pend.length,'dues-pending')}
+            ${leg('#ef4444','Overdue',overAmt,over.length,'dues-overdue')}
+          </div>
+        </div>
+      </div>
+      <div class="dash-card">
+        <div class="dash-card-h">Quick Actions</div>
+        <div class="dash-qa">
+          ${qa('g-blue','ti-user-plus','Add Member',"dashQuick('members','openMemberModal')",false)}
+          ${qa('g-amber','ti-receipt','Add Due',"goPage('dues');setTimeout(openDuesModal,150)",false)}
+          ${qa('g-purple','ti-speakerphone','Post Notice',"goPage('notices');setTimeout(openNoticeModal,150)",false)}
+          ${qa('g-green','ti-file-invoice','New Invoice',"dashQuick('invoices','openInvoiceModal')",lock('invoices'))}
+          ${qa('g-teal','ti-home-plus','Add Tenant',"dashQuick('tenants','openTenantModal')",lock('tenants'))}
+          ${qa('g-orange','ti-tool','Add Service',"dashQuick('services','openSvcModal')",lock('services'))}
+        </div>
+      </div>
+    </div>`;
+
+    // ── Clickable lists ──
+    const dueRows = unpaid.slice().sort((a,b)=>String(a.due_date||'9999').localeCompare(String(b.due_date||'9999'))).slice(0,5).map(d=>{
+      const dd = d.due_date ? daysUntil(d.due_date) : null;
+      const pill = dd!==null && dd<0 ? `<span class="dash-pill" style="background:#fee2e2;color:#991b1b">${-dd}d overdue</span>`
+                 : dd!==null ? `<span class="dash-pill" style="background:#fef3c7;color:#92400e">due in ${dd}d</span>`
+                 : `<span class="dash-pill" style="background:#f1f5f9;color:#475569">${dashEsc(d.status)}</span>`;
+      return `<div class="dash-row" onclick="dashGo('dues','dues-all')"><div><div class="a">${dashEsc(d.flat||'—')} • ${dashINR(amt(d))}</div><div class="b">${dashEsc(d.month||'')}</div></div>${pill}</div>`;
+    }).join('');
+    const svcRows = exp.slice(0,5).map(s=>{
+      const dl = daysUntil(s.expiry_date);
+      return `<div class="dash-row" onclick="dashGo('services','svc-expiring')"><div><div class="a">${dashEsc(s.name)}</div><div class="b">${dashEsc(s.vendor||s.category||'')} • ${dashEsc(s.expiry_date)}</div></div><span class="dash-pill" style="background:${dl<=7?'#fee2e2':'#fef3c7'};color:${dl<=7?'#991b1b':'#92400e'}">${dl}d left</span></div>`;
+    }).join('');
+    const compRows = oc.slice(0,5).map(n=>`<div class="dash-row" onclick="dashGo('notices','not-complaint')"><div><div class="a">${dashEsc(n.title)}</div><div class="b">${dashEsc(n.flat||'General')}</div></div><span class="dash-pill" style="background:#ede9fe;color:#6d28d9">open</span></div>`).join('');
+
+    html += `<div class="dash-row3">
+      <div class="dash-card"><div class="dash-bar g-amber"></div>
+        <div class="dash-card-h">Dues Needing Attention<a onclick="dashGo('dues','dues-all')">View all →</a></div>
+        <div class="dash-card-b">${dueRows || '<div class="dash-empty">✓ No outstanding dues</div>'}</div></div>
+      <div class="dash-card"><div class="dash-bar g-orange"></div>
+        <div class="dash-card-h">Services Expiring Soon<a onclick="dashGo('services','svc-expiring')">View all →</a></div>
+        <div class="dash-card-b">${svcRows || '<div class="dash-empty">✓ Nothing expiring in 30 days</div>'}</div></div>
+      <div class="dash-card"><div class="dash-bar g-purple"></div>
+        <div class="dash-card-h">Open Complaints<a onclick="dashGo('notices','not-complaint')">View all →</a></div>
+        <div class="dash-card-b">${compRows || '<div class="dash-empty">✓ No open complaints</div>'}</div></div>
+    </div>`;
+  } else if (!isMaster) {
+    html += '<div class="dash-card"><div class="dash-empty" style="color:#64748b;padding:30px">No society is linked to this account yet.</div></div>';
+  }
+
+  root.innerHTML = html;
 }
 
 // ═══════════════════════════════════════════════
