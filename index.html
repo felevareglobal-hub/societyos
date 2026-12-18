@@ -653,14 +653,19 @@ tr:hover td{background:#fafafa}
           <div class="sc"><div class="lb">Unpaid</div><div class="vl" id="inv-unpaid" style="color:#991b1b">₹0</div></div>
         </div>
         <!-- Filters -->
-        \1<span id="inv-cur-fy" style="padding:6px 12px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;font-size:11px;font-weight:700"></span>\n          \2 onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:160px">
+        <div class="sb-bar" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span id="inv-cur-fy" style="padding:6px 12px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;font-size:11px;font-weight:700"></span>
+          <select id="inv-fy-filter" onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:160px">
             <option value="all">All Financial Years</option>
           </select>
           <select id="inv-status-filter" onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff">
             <option value="all">All Status</option>
             <option value="unpaid">Unpaid</option>
             <option value="paid">Paid</option>
-            \1\n            <option value="carried">Carried Forward</option>\2 onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:140px">
+            <option value="partial">Partial</option>
+            <option value="carried">Carried Forward</option>
+          </select>
+          <select id="inv-flat-filter" onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:140px">
             <option value="all">All Flats</option>
           </select>
           <input id="inv-search" placeholder="🔍 Search member / invoice no..." oninput="filterInvoices()"
@@ -1692,7 +1697,7 @@ tr:hover td{background:#fafafa}
         <div class="fi"><label>Invoice Date *</label><input id="bulk-date" type="date"></div>
         <div class="fi"><label>Due Date</label><input id="bulk-due" type="date"></div>
         <div class="fi"><label>Starting Invoice No *</label><input id="bulk-start-no" placeholder="e.g. INV-2026-001"></div>
-        \1
+        <div class="fi full"><label>Notes (same for all)</label><textarea id="bulk-notes" rows="2" placeholder="e.g. Please pay before due date"></textarea></div>
         <div class="fi full"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:500"><input type="checkbox" id="bulk-arrears" checked style="width:15px;height:15px"> Add arrears + interest @ <span id="bulk-int-rate">12</span>% p.a. for members with outstanding invoices</label></div>
       </div>
       <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:12px;color:#92400e;margin-top:8px">
