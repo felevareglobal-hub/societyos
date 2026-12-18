@@ -279,6 +279,7 @@ tr:hover td{background:#fafafa}
         <p id="pg-meta"></p>
       </div>
       <div class="topbar-right">
+        <div id="fy-badge-top" title="Current Financial Year (Apr–Mar)" style="padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.5px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe"></div>
         <div id="plan-badge-top" style="display:none;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.5px"></div>
         <div class="user-pill"><i class="ti ti-user-circle"></i><span id="u-name">Admin</span></div>
         <button id="mob-menu" style="display:none;background:none;border:none;cursor:pointer;padding:6px;border-radius:6px" onclick="toggleSidebar()"><i class="ti ti-menu-2" style="font-size:22px;color:#475569"></i></button>
@@ -652,17 +653,14 @@ tr:hover td{background:#fafafa}
           <div class="sc"><div class="lb">Unpaid</div><div class="vl" id="inv-unpaid" style="color:#991b1b">₹0</div></div>
         </div>
         <!-- Filters -->
-        <div class="sb-bar" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <select id="inv-fy-filter" onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:160px">
+        \1<span id="inv-cur-fy" style="padding:6px 12px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;font-size:11px;font-weight:700"></span>\n          \2 onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:160px">
             <option value="all">All Financial Years</option>
           </select>
           <select id="inv-status-filter" onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff">
             <option value="all">All Status</option>
             <option value="unpaid">Unpaid</option>
             <option value="paid">Paid</option>
-            <option value="partial">Partial</option>
-          </select>
-          <select id="inv-flat-filter" onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:140px">
+            \1\n            <option value="carried">Carried Forward</option>\2 onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:140px">
             <option value="all">All Flats</option>
           </select>
           <input id="inv-search" placeholder="🔍 Search member / invoice no..." oninput="filterInvoices()"
@@ -1662,6 +1660,11 @@ tr:hover td{background:#fafafa}
           <tbody id="tmpl-items-body"></tbody>
         </table>
       </div>
+      <div style="margin-bottom:12px;padding:10px 14px;background:#fef3c7;border:1px solid #fde68a;border-radius:8px;font-size:12px;color:#92400e;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <i class="ti ti-percentage"></i>
+        <span><strong>Interest on arrears</strong> — % per annum, simple interest from the original due date:</span>
+        <input id="tmpl-interest" type="number" step="0.5" min="0" value="12" style="width:70px;padding:4px 8px;border:1px solid #fde68a;border-radius:6px;text-align:right">
+      </div>
       <button type="button" class="btn" style="width:100%;justify-content:center" onclick="addTemplateItem()">
         <i class="ti ti-plus"></i> Add Charge Head
       </button>
@@ -1689,7 +1692,8 @@ tr:hover td{background:#fafafa}
         <div class="fi"><label>Invoice Date *</label><input id="bulk-date" type="date"></div>
         <div class="fi"><label>Due Date</label><input id="bulk-due" type="date"></div>
         <div class="fi"><label>Starting Invoice No *</label><input id="bulk-start-no" placeholder="e.g. INV-2026-001"></div>
-        <div class="fi full"><label>Notes (same for all)</label><textarea id="bulk-notes" rows="2" placeholder="e.g. Please pay before due date"></textarea></div>
+        \1
+        <div class="fi full"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:500"><input type="checkbox" id="bulk-arrears" checked style="width:15px;height:15px"> Add arrears + interest @ <span id="bulk-int-rate">12</span>% p.a. for members with outstanding invoices</label></div>
       </div>
       <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:12px;color:#92400e;margin-top:8px">
         <i class="ti ti-alert-triangle" style="margin-right:6px"></i>
@@ -1715,7 +1719,7 @@ tr:hover td{background:#fafafa}
     <div class="md-body">
       <div class="fg">
         <div class="fi"><label>Invoice No *</label><input id="iv-no" placeholder="INV-2026-001"></div>
-        <div class="fi"><label>Invoice Date *</label><input id="iv-date" type="date"></div>
+        <div class="fi"><label>Invoice Date *</label><input id="iv-date" type="date" onchange="refreshInvArrears()"></div>
         <div class="fi"><label>Wing</label><select id="iv-wing" onchange="autoFillInvMember()"></select></div>
         <div class="fi"><label>Flat *</label><input id="iv-flat" placeholder="e.g. 101" oninput="autoFillInvMember()"></div>
         <div class="fi full">
@@ -1730,9 +1734,10 @@ tr:hover td{background:#fafafa}
       <div style="margin-top:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <label style="font-size:12px;font-weight:600;color:#475569">Charge Heads</label>
-          <button type="button" class="btn" style="padding:4px 10px;font-size:11px" onclick="addInvoiceItem()">
-            <i class="ti ti-plus"></i> Add Charge
-          </button>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn" style="padding:4px 10px;font-size:11px;color:#92400e;border-color:#fde68a" onclick="refreshInvArrears()" title="Recalculate arrears and interest"><i class="ti ti-refresh"></i> Arrears + Interest</button>
+            <button type="button" class="btn" style="padding:4px 10px;font-size:11px" onclick="addInvoiceItem()"><i class="ti ti-plus"></i> Add Charge</button>
+          </div>
         </div>
         <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
           <table style="width:100%;border-collapse:collapse;font-size:12px">
@@ -1756,6 +1761,7 @@ tr:hover td{background:#fafafa}
             </tfoot>
           </table>
         </div>
+        <div id="iv-arrears-note" style="display:none;margin-top:8px;padding:8px 12px;background:#fef3c7;border:1px solid #fde68a;border-radius:7px;font-size:12px;color:#92400e"></div>
         <div id="iv-amt-words" style="display:none;margin-top:8px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:7px;font-size:12px;font-weight:600;color:#16a34a;font-style:italic"></div>
         <div style="font-size:11px;color:#94a3b8;margin-top:6px"><i class="ti ti-info-circle"></i> Click on any field to edit. GST is calculated per line item.</div>
       </div>
@@ -5163,6 +5169,9 @@ async function renderInvoices() {
         fySet.map(fy=>`<option value="${fy}" ${fy===curVal?'selected':''}>FY ${fy}</option>`).join('');
     }
 
+    const _cfy = currentFY();
+    const _chip = $('inv-cur-fy'); if (_chip) _chip.textContent = 'Current FY: ' + _cfy;
+    if (!window._invFYInit) { window._invFYInit = true; if (fyEl && fySet.includes(_cfy)) fyEl.value = _cfy; }
     // Populate Flat filter
     const flatSet = [...new Set(invoiceList.map(i=>i.flat).filter(Boolean))].sort();
     const flatEl = $('inv-flat-filter');
@@ -5181,19 +5190,22 @@ function filterInvoices() {
   const status  = $('inv-status-filter')?.value || 'all';
   const flat    = $('inv-flat-filter')?.value || 'all';
   const search  = ($('inv-search')?.value||'').toLowerCase().trim();
+  const carried = getCarriedIds();
 
-  let filtered = invoiceList.filter(i => {
+  const filtered = invoiceList.filter(i => {
+    const st = invStatus(i, carried);
     if (fy !== 'all' && getIndianFY(i.invoice_date) !== fy) return false;
-    if (status !== 'all' && i.status !== status) return false;
+    if (status !== 'all' && st !== status) return false;
     if (flat !== 'all' && i.flat !== flat) return false;
     if (search && !`${i.invoice_no||''} ${i.member_name||''} ${i.flat||''}`.toLowerCase().includes(search)) return false;
     return true;
   });
 
-  // Update stats based on filtered data
-  const total  = filtered.reduce((s,i)=>s+Number(i.total||0),0);
-  const paid   = filtered.filter(i=>i.status==='paid').reduce((s,i)=>s+Number(i.total||0),0);
-  const unpaid = filtered.filter(i=>i.status==='unpaid').reduce((s,i)=>s+Number(i.total||0),0);
+  // Carried-forward invoices are already included in a later invoice, so they are left out of the totals
+  const live   = filtered.filter(i => invStatus(i, carried) !== 'carried');
+  const total  = live.reduce((s,i)=>s+Number(i.total||0),0);
+  const paid   = live.filter(i=>i.status==='paid').reduce((s,i)=>s+Number(i.total||0),0);
+  const unpaid = live.filter(i=>i.status==='unpaid'||i.status==='partial').reduce((s,i)=>s+Number(i.total||0),0);
   $('inv-count').textContent = filtered.length;
   $('inv-total').textContent = '₹'+total.toLocaleString('en-IN');
   $('inv-paid').textContent  = '₹'+paid.toLocaleString('en-IN');
@@ -5206,20 +5218,22 @@ function filterInvoices() {
     tb.innerHTML='<tr><td colspan="10" class="empty">No invoices found for selected filters</td></tr>';
     return;
   }
-  const sc={paid:'bgr',unpaid:'br',partial:'ba'};
+  const sc={paid:'bgr',unpaid:'br',partial:'ba',carried:'bb'};
   tb.innerHTML=filtered.map((i)=>{
     const idx=invoiceList.indexOf(i);
-    const fy = getIndianFY(i.invoice_date);
-    return`<tr>
-      <td style="font-weight:600;font-size:11px">${i.invoice_no||'—'}<br><span style="font-size:9px;color:#94a3b8;font-weight:400">FY ${fy||'—'}</span></td>
+    const ifx=getIndianFY(i.invoice_date);
+    const st=invStatus(i, carried);
+    const hasArr=parseItems(i).some(it=>it.kind==='arrears');
+    return `<tr style="${st==='carried'?'opacity:.6':''}">
+      <td style="font-weight:600;font-size:11px">${i.invoice_no||'—'}<br><span style="font-size:9px;color:#94a3b8;font-weight:400">FY ${ifx||'—'}</span>${hasArr?'<br><span style="font-size:9px;color:#991b1b;font-weight:600">incl. arrears</span>':''}</td>
       <td><strong>${i.flat||'—'}</strong></td>
       <td style="font-size:11px">${i.member_name||'—'}</td>
       <td style="font-size:11px">${i.invoice_date||'—'}</td>
-      <td style="font-size:11px;color:${daysUntil(i.due_date)<0?'#991b1b':'inherit'}">${i.due_date||'—'}</td>
+      <td style="font-size:11px;color:${daysUntil(i.due_date)<0&&st!=='paid'?'#991b1b':'inherit'}">${i.due_date||'—'}</td>
       <td>₹${Number(i.subtotal||0).toLocaleString('en-IN')}</td>
       <td>₹${Number(i.tax||0).toLocaleString('en-IN')}</td>
       <td style="font-weight:700">₹${Number(i.total||0).toLocaleString('en-IN')}</td>
-      <td><span class="badge ${sc[i.status]||'bb'}">${(i.status||'unpaid').toUpperCase()}</span></td>
+      <td><span class="badge ${sc[st]||'bb'}">${st==='carried'?'CARRIED FWD':st.toUpperCase()}</span></td>
       <td>
         <button class="ab" onclick="openInvoiceModal(${idx})" title="Edit"><i class="ti ti-edit"></i></button>
         <button class="ab" onclick="viewInvoice(${idx})" style="color:#2563eb" title="Preview"><i class="ti ti-eye"></i></button>
@@ -5266,6 +5280,7 @@ function autoFillInvMember() {
 
   if (match) {
     sv('iv-name', match.name||'');
+    if (editInvIdx < 0) refreshInvArrears(match.flat);
     if (hint) {
       hint.style.display = 'block';
       hint.style.color = '#16a34a';
@@ -5275,6 +5290,7 @@ function autoFillInvMember() {
     }
   } else if (flat.length >= 2) {
     sv('iv-name', '');
+    if (editInvIdx < 0) { invItems = invItems.filter(it=>it.kind!=='arrears'&&it.kind!=='interest'); renderInvItems(); const _an=$('iv-arrears-note'); if(_an) _an.style.display='none'; }
     if (hint) {
       hint.style.display = 'block';
       hint.style.color = '#991b1b';
@@ -5407,6 +5423,7 @@ function openInvoiceModal(idx=-1) {
   } catch(e) { invItems=[]; }
   renderInvItems();
   renderQuickBtns();
+  const _an0=$('iv-arrears-note'); if(_an0) _an0.style.display='none';
   $('inv-modal-title').textContent=idx>=0?'Edit Invoice':'New Invoice';
   openModal('mo-invoice');
 }
@@ -6090,6 +6107,11 @@ async function loadInvoiceTemplate() {
         {desc:'Cultural Society Charges',    amt:0, gst:0,  active:false},
       ];
     }
+    try {
+      const r = await GET('app_settings', `?id=eq.inv_interest_${CS.id}`);
+      const v = r.length ? parseFloat(r[0].value) : NaN;
+      invInterestRate = isNaN(v) ? 12 : v;
+    } catch(e2) { invInterestRate = 12; }
   } catch(e) { invTemplate = []; }
 }
 
@@ -6102,6 +6124,7 @@ function getActiveTemplateItems() {
 async function openTemplateModal() {
   if (!invTemplate.length) await loadInvoiceTemplate();
   renderTemplateItems();
+  sv('tmpl-interest', invInterestRate);
   openModal('mo-inv-template');
 }
 
@@ -6152,6 +6175,13 @@ async function saveInvoiceTemplate() {
     } else {
       await POST('app_settings', {id: key, value: val});
     }
+    let ir = parseFloat(fv('tmpl-interest'));
+    if (isNaN(ir) || ir < 0) ir = 12;
+    invInterestRate = ir;
+    const ikey = `inv_interest_${CS.id}`;
+    const iex = await GET('app_settings', `?id=eq.${ikey}`);
+    if (iex.length) await PATCH('app_settings', iex[0].id, {value: String(ir)});
+    else await POST('app_settings', {id: ikey, value: String(ir)});
     closeModal('mo-inv-template');
     toast('Template saved ✓ — will auto-load for new invoices');
   } catch(e) { toast('Error: '+e.message, false); }
@@ -6202,6 +6232,7 @@ async function generateBulkInvoices() {
       </tr>`).join('')}</tbody>
     </table>`;
   }
+  const _bi=$('bulk-int-rate'); if(_bi) _bi.textContent=invInterestRate;
   openModal('mo-bulk-inv');
 }
 
@@ -6211,27 +6242,25 @@ async function confirmBulkGenerate() {
   const due     = fv('bulk-due');
   const startNo = fv('bulk-start-no').trim();
   const notes   = fv('bulk-notes');
+  const withArrears = $('bulk-arrears')?.checked;
   if (!period||!date||!startNo) { toast('Period, date and starting invoice no required', false); return; }
   if (!bulkItems.length) { toast('No charge heads in template. Please set up template first.', false); return; }
   const activeMembers = members.filter(m=>m.status!=='inactive');
   if (!activeMembers.length) { toast('No active members found', false); return; }
-  if (!confirm(`Generate ${activeMembers.length} invoices for ${period}?\n\nThis will create one invoice per member.`)) return;
+  if (!confirm(`Generate ${activeMembers.length} invoices for ${period}?\n\nThis will create one invoice per member.` + (withArrears ? `\nOutstanding arrears + interest @ ${invInterestRate}% p.a. will be added.` : ''))) return;
 
-  const subtotal = bulkItems.reduce((s,it)=>s+Number(it.amt||0),0);
-  const gstTotal = bulkItems.reduce((s,it)=>s+Math.round(Number(it.amt||0)*Number(it.gst||0)/100),0);
-  const grand    = subtotal+gstTotal;
-
-  // Parse starting invoice number
   const noPrefix = startNo.replace(/\d+$/, '');
   const noStart  = parseInt(startNo.match(/\d+$/)?.[0]||'1');
-
-  let created = 0;
-  let errors  = 0;
+  let created = 0, errors = 0;
   toast(`Generating ${activeMembers.length} invoices…`);
 
   for (let i=0; i<activeMembers.length; i++) {
     const m = activeMembers[i];
     const invNo = noPrefix + String(noStart+i).padStart(3,'0');
+    const items = bulkItems.map(x=>({...x}));
+    if (withArrears) buildArrearsItems(m.flat, date, null).forEach(x=>items.push(x));
+    const subtotal = items.reduce((s,it)=>s+Number(it.amt||0),0);
+    const gstTotal = items.reduce((s,it)=>s+Math.round(Number(it.amt||0)*Number(it.gst||0)/100),0);
     try {
       await POST('invoices', {
         society_id:   CS.id,
@@ -6240,10 +6269,10 @@ async function confirmBulkGenerate() {
         member_name:  m.name,
         invoice_date: date,
         due_date:     due||null,
-        items:        JSON.stringify(bulkItems),
+        items:        JSON.stringify(items),
         subtotal,
         tax:          gstTotal,
-        total:        grand,
+        total:        subtotal+gstTotal,
         status:       'unpaid',
         notes:        notes
       });
@@ -6394,92 +6423,94 @@ async function openCarryForwardModal() {
 
   // Update preview when FY changes
   $('cf-from-fy').onchange = previewCarryForward;
+  $('cf-date').onchange = previewCarryForward;
 }
 
 async function previewCarryForward() {
   const fy = $('cf-from-fy')?.value;
   if (!fy) return;
-
-  // Get unpaid/partial invoices from selected FY
+  const date = fv('cf-date') || new Date().toISOString().split('T')[0];
+  const carried = getCarriedIds();
   const outstanding = invoiceList.filter(i =>
     getIndianFY(i.invoice_date) === fy &&
-    (i.status === 'unpaid' || i.status === 'partial')
+    (i.status === 'unpaid' || i.status === 'partial') &&
+    !carried.has(i.id)
   );
-
-  const preview = $('cf-preview');
-  const summary = $('cf-summary');
-
+  const preview = $('cf-preview'), summary = $('cf-summary');
   if (!outstanding.length) {
     preview.innerHTML = '<div class="empty" style="padding:20px">No outstanding invoices for FY '+fy+'</div>';
     summary.style.display = 'none';
     return;
   }
-
-  const totalOutstanding = outstanding.reduce((s,i)=>s+Number(i.total||0),0);
+  const principal = outstanding.reduce((s,i)=>s+Number(i.total||0),0);
+  const interest  = outstanding.reduce((s,i)=>s+calcArrearsInterest(i, date, invInterestRate),0);
+  const flats = new Set(outstanding.map(i=>(i.flat||'').toLowerCase())).size;
   summary.style.display = 'block';
-  summary.innerHTML = `⚠️ <strong>${outstanding.length} outstanding invoice(s)</strong> totalling <strong>₹${totalOutstanding.toLocaleString('en-IN')}</strong> will be carried forward as arrears.`;
-
+  summary.innerHTML = `⚠️ <strong>${outstanding.length} outstanding invoice(s)</strong> for <strong>${flats} flat(s)</strong>: arrears <strong>₹${principal.toLocaleString('en-IN')}</strong> + interest @ ${invInterestRate}% p.a. <strong>₹${interest.toLocaleString('en-IN')}</strong> (up to ${fmtDMY(date)}). One arrear invoice will be created per flat.`;
   preview.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px">
     <thead><tr style="background:#f8fafc">
       <th style="padding:8px 10px;text-align:left">Invoice No</th>
       <th style="padding:8px 10px;text-align:left">Flat</th>
       <th style="padding:8px 10px;text-align:left">Member</th>
       <th style="padding:8px 10px;text-align:right">Amount (₹)</th>
-      <th style="padding:8px 10px;text-align:center">Status</th>
+      <th style="padding:8px 10px;text-align:right">Interest (₹)</th>
     </tr></thead>
     <tbody>${outstanding.map(i=>`<tr style="border-bottom:0.5px solid #f1f5f9">
       <td style="padding:7px 10px;font-size:11px">${i.invoice_no||'—'}</td>
       <td style="padding:7px 10px;font-weight:600">${i.flat||'—'}</td>
       <td style="padding:7px 10px;font-size:11px">${i.member_name||'—'}</td>
       <td style="padding:7px 10px;text-align:right;font-weight:600;color:#991b1b">₹${Number(i.total||0).toLocaleString('en-IN')}</td>
-      <td style="padding:7px 10px;text-align:center"><span class="badge ${i.status==='unpaid'?'br':'ba'}">${i.status.toUpperCase()}</span></td>
+      <td style="padding:7px 10px;text-align:right;color:#92400e">₹${calcArrearsInterest(i, date, invInterestRate).toLocaleString('en-IN')}</td>
     </tr>`).join('')}</tbody>
   </table>`;
 }
 
 async function confirmCarryForward() {
-  const fy  = $('cf-from-fy')?.value;
+  const fy   = $('cf-from-fy')?.value;
   const date = fv('cf-date');
   const due  = fv('cf-due');
-  const desc = fv('cf-desc') || 'Arrears / Outstanding Balance Carried Forward';
   if (!fy || !date) { toast('Please select FY and date', false); return; }
-
+  const carried = getCarriedIds();
   const outstanding = invoiceList.filter(i =>
     getIndianFY(i.invoice_date) === fy &&
-    (i.status === 'unpaid' || i.status === 'partial')
+    (i.status === 'unpaid' || i.status === 'partial') &&
+    !carried.has(i.id)
   );
-
   if (!outstanding.length) { toast('No outstanding invoices found', false); return; }
-  if (!confirm(`Generate ${outstanding.length} arrear invoice(s) for FY ${fy}?\n\nThis will create new invoices with outstanding amounts.`)) return;
+  const flats = [];
+  outstanding.forEach(i => { if (!flats.find(f=>f.toLowerCase()===(i.flat||'').toLowerCase())) flats.push(i.flat||''); });
+  if (!confirm(`Generate ${flats.length} arrear invoice(s) from FY ${fy}?\n\nArrears + interest @ ${invInterestRate}% p.a. will be added, one invoice per flat.`)) return;
 
-  let created = 0;
   const newFY = getIndianFY(date);
   const startNo = invoiceList.length + 1;
-
-  for (let i=0; i<outstanding.length; i++) {
-    const inv = outstanding[i];
+  let created = 0;
+  for (let k=0; k<flats.length; k++) {
+    const flat = flats[k];
+    const items = buildArrearsItems(flat, date, null, fy);
+    if (!items.length) continue;
+    const total = items.reduce((s,it)=>s+Number(it.amt||0),0);
+    const first = outstanding.find(i=>(i.flat||'').toLowerCase()===flat.toLowerCase());
     try {
       await POST('invoices', {
         society_id:   CS.id,
-        invoice_no:   `ARR-${newFY}-${String(startNo+i).padStart(3,'0')}`,
-        flat:         inv.flat,
-        member_name:  inv.member_name,
+        invoice_no:   `ARR-${newFY}-${String(startNo+k).padStart(3,'0')}`,
+        flat:         flat,
+        member_name:  first?.member_name || '',
         invoice_date: date,
         due_date:     due||null,
-        items:        JSON.stringify([{desc: desc+' ('+inv.invoice_no+')', amt: Number(inv.total||0), gst:0}]),
-        subtotal:     Number(inv.total||0),
+        items:        JSON.stringify(items),
+        subtotal:     total,
         tax:          0,
-        total:        Number(inv.total||0),
+        total:        total,
         status:       'unpaid',
-        notes:        `Arrears carried forward from FY ${fy}. Original invoice: ${inv.invoice_no}`
+        notes:        `Arrears carried forward from FY ${fy} with interest @ ${invInterestRate}% p.a. up to ${fmtDMY(date)}.`
       });
       created++;
     } catch(e) { console.error('CF error:', e); }
   }
-
   closeModal('mo-carry-forward');
   await renderInvoices();
-  toast(`✓ ${created} arrear invoice(s) generated for FY ${getIndianFY(date)}!`);
+  toast(`✓ ${created} arrear invoice(s) generated for FY ${newFY}!`);
 }
 
 // ═══════════════════════════════════════════════
@@ -6793,6 +6824,89 @@ function resetLoginAttempts() {
   _loginAttempts = 0;
   _lockoutUntil  = 0;
 }
+
+// ═══════════════════════════════════════════════
+// FINANCIAL YEAR, ARREARS & INTEREST
+// ═══════════════════════════════════════════════
+let invInterestRate = 12; // % per annum on arrears (editable in Manage Template)
+
+function currentFY() { return getIndianFY(new Date().toISOString().split('T')[0]); }
+function fmtDMY(d) { if(!d) return ''; const p=String(d).split('-'); return p.length===3 ? `${p[2]}-${p[1]}-${p[0]}` : d; }
+
+function parseItems(inv) {
+  try { const x = typeof inv.items==='string' ? JSON.parse(inv.items) : inv.items; return Array.isArray(x) ? x : []; }
+  catch(e) { return []; }
+}
+
+// Ids of invoices whose balance was already carried into a later invoice
+function getCarriedIds(skipInvId=null) {
+  const s = new Set();
+  invoiceList.forEach(inv => {
+    if (skipInvId && inv.id===skipInvId) return;
+    parseItems(inv).forEach(it => (it.ref_ids||[]).forEach(id => s.add(id)));
+  });
+  return s;
+}
+
+function invStatus(inv, carried) {
+  carried = carried || getCarriedIds();
+  if ((inv.status==='unpaid' || inv.status==='partial') && carried.has(inv.id)) return 'carried';
+  return inv.status || 'unpaid';
+}
+
+function calcArrearsInterest(inv, asOfDate, rate) {
+  const from = inv.due_date || inv.invoice_date;
+  if (!from || !rate) return 0;
+  const days = Math.max(0, Math.floor((new Date(asOfDate) - new Date(from)) / 86400000));
+  return Math.round(Number(inv.total||0) * rate / 100 * days / 365);
+}
+
+// Builds the "Arrears b/f" and "Interest" line items for one flat
+function buildArrearsItems(flat, asOfDate, skipInvId=null, onlyFY=null) {
+  if (!flat || !asOfDate) return [];
+  const carried = getCarriedIds(skipInvId);
+  const f = String(flat).toLowerCase();
+  const pend = invoiceList.filter(i =>
+    i.id !== skipInvId &&
+    (i.flat||'').toLowerCase() === f &&
+    (i.status==='unpaid' || i.status==='partial') &&
+    !carried.has(i.id) &&
+    i.invoice_date && i.invoice_date < asOfDate &&
+    (!onlyFY || getIndianFY(i.invoice_date) === onlyFY)
+  );
+  if (!pend.length) return [];
+  const principal = pend.reduce((s,i)=>s+Number(i.total||0),0);
+  const interest  = pend.reduce((s,i)=>s+calcArrearsInterest(i, asOfDate, invInterestRate),0);
+  const nums = pend.map(i=>i.invoice_no).filter(Boolean).join(', ');
+  const items = [{desc:`Arrears b/f (${nums})`, amt:principal, gst:0, kind:'arrears', ref_ids:pend.map(i=>i.id)}];
+  if (interest > 0) items.push({desc:`Interest on Arrears @ ${invInterestRate}% p.a. (up to ${fmtDMY(asOfDate)})`, amt:interest, gst:0, kind:'interest'});
+  return items;
+}
+
+function refreshInvArrears(flatOverride) {
+  const flat = (typeof flatOverride==='string' && flatOverride) ? flatOverride : fv('iv-flat').trim();
+  const date = fv('iv-date') || new Date().toISOString().split('T')[0];
+  const editId = editInvIdx>=0 ? invoiceList[editInvIdx]?.id : null;
+  invItems = invItems.filter(it => it.kind!=='arrears' && it.kind!=='interest');
+  const add = flat ? buildArrearsItems(flat, date, editId) : [];
+  invItems = invItems.concat(add);
+  renderInvItems();
+  const note = $('iv-arrears-note');
+  if (!note) return;
+  if (!flat) { note.style.display='none'; return; }
+  note.style.display = 'block';
+  if (!add.length) { note.innerHTML = '<i class="ti ti-circle-check"></i> No outstanding arrears for this flat.'; return; }
+  const arr = add.find(x=>x.kind==='arrears'), intr = add.find(x=>x.kind==='interest');
+  note.innerHTML = `<i class="ti ti-alert-triangle"></i> Arrears <strong>₹${Number(arr.amt).toLocaleString('en-IN')}</strong> added` +
+    (intr ? ` + interest <strong>₹${Number(intr.amt).toLocaleString('en-IN')}</strong> @ ${invInterestRate}% p.a.` : '') +
+    '. You can edit or delete these lines.';
+}
+
+// FY badge in top bar
+(function(){
+  const set = () => { const el=document.getElementById('fy-badge-top'); if(el) el.textContent='FY '+currentFY(); };
+  set(); document.addEventListener('DOMContentLoaded', set);
+})();
 
 // ── MOBILE SIDEBAR ────────────────────────────────────────
 function toggleSidebar() {
