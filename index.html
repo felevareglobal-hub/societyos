@@ -238,6 +238,29 @@ tr:hover td{background:#fafafa}
 .dash-empty{padding:18px 6px;text-align:center;font-size:12px;color:#16a34a}
 @media(max-width:900px){.dash-row2{grid-template-columns:1fr}}
 @media(max-width:600px){.dash-hero{padding:16px}.dash-hero h2{font-size:17px}.dash-tiles{grid-template-columns:1fr 1fr;gap:10px}.dash-tile{padding:13px}.dash-tile .nm{font-size:21px}.dash-donut{margin:0 auto}}
+
+.dash-plan{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-radius:14px;padding:16px 20px;margin-bottom:18px;border:1px solid}
+.dash-plan.ok{background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-color:#a7f3d0}
+.dash-plan.warn{background:linear-gradient(135deg,#fffbeb,#fef3c7);border-color:#fde68a}
+.dash-plan.bad{background:linear-gradient(135deg,#fef2f2,#fee2e2);border-color:#fecaca}
+.dash-plan .pi{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:23px;color:#fff;flex-shrink:0}
+.dash-plan.ok .pi{background:linear-gradient(135deg,#22c55e,#15803d)}
+.dash-plan.warn .pi{background:linear-gradient(135deg,#f59e0b,#b45309)}
+.dash-plan.bad .pi{background:linear-gradient(135deg,#f87171,#b91c1c)}
+.dash-plan .pm{flex:1;min-width:220px}
+.dash-plan .pt{font-size:14px;font-weight:700;color:#0f172a;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dash-plan .pd{font-size:12px;color:#475569;margin-top:3px}
+.dash-plan .pd b{color:#0f172a}
+.dash-plan .pbar{height:7px;border-radius:7px;background:rgba(15,23,42,.1);margin-top:9px;overflow:hidden;max-width:380px}
+.dash-plan .pbar i{display:block;height:100%;border-radius:7px}
+.dash-plan.ok .pbar i{background:#16a34a}.dash-plan.warn .pbar i{background:#d97706}.dash-plan.bad .pbar i{background:#dc2626}
+.dash-plan .pbtn{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dash-plan .pbtn button{border:none;border-radius:10px;padding:9px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:transform .12s,box-shadow .12s}
+.dash-plan .pbtn button:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(15,23,42,.2)}
+.dash-plan .b1{background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff}
+.dash-plan .b2{background:#fff;color:#1d4ed8;border:1px solid #bfdbfe!important}
+.dash-plan .pnote{font-size:10.5px;color:#64748b;margin-top:6px;width:100%}
+.dash-plan .pnote a{color:#2563eb;cursor:pointer;font-weight:600}
 </style>
 </head>
 <body>
@@ -2769,6 +2792,77 @@ function dashQuick(page, opener) {
   setTimeout(()=>{ try { window[opener](-1); } catch(e){} }, page==='invoices' ? 700 : 150);
 }
 
+
+function fmtLongDate(iso){
+  if(!iso) return '';
+  const a=String(iso).split('-').map(Number);
+  if(a.length<3||isNaN(a[0])) return iso;
+  return new Date(Date.UTC(a[0],a[1]-1,a[2])).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+}
+
+// Renew the society's current plan (opens Razorpay). Early renewal is added to the current expiry.
+async function renewPlan(period) {
+  if (!CS) return;
+  try {
+    if (!allPlans.length) allPlans = await GET('plans','?order=price_monthly');
+    const planId = getSocietyPlan();
+    const pl = allPlans.find(x=>x.id===planId);
+    if (!pl) { toast('Plan details not found', false); return; }
+    openRazorpay(planId, period, pl.price_monthly, pl.price_yearly);
+  } catch(e) { toast('Error: '+e.message, false); }
+}
+
+async function fillRenewPrices() {
+  const m=$('rn-m'), y=$('rn-y');
+  if (!m && !y) return;
+  try {
+    if (!allPlans.length) allPlans = await GET('plans','?order=price_monthly');
+    const pl = allPlans.find(x=>x.id===getSocietyPlan());
+    if (!pl) return;
+    const tot = v => '₹'+Math.round(Number(v)*(1+RZP_GST)).toLocaleString('en-IN');
+    if (m) m.textContent = '· '+tot(pl.price_monthly);
+    if (y) y.textContent = '· '+tot(pl.price_yearly);
+  } catch(e) {}
+}
+
+function planRenewCardHTML() {
+  if (!CS || CU?.role==='master') return '';
+  const planId = getSocietyPlan();
+  const name = planId.charAt(0).toUpperCase()+planId.slice(1);
+  const exp = CS.plan_expiry;
+  const isTrial = (CS.plan_assigned_by||'').includes('Trial');
+  if (!exp) {
+    return `<div class="dash-plan ok"><div class="pi"><i class="ti ti-crown"></i></div>
+      <div class="pm"><div class="pt">${name} Plan</div><div class="pd">No expiry date is set on this plan.</div></div></div>`;
+  }
+  const d = daysUntil(exp);
+  const state = d<0 ? 'bad' : d<=7 ? 'bad' : d<=30 ? 'warn' : 'ok';
+  const pill = (bg,fg,t)=>`<span class="dash-pill" style="background:${bg};color:${fg}">${t}</span>`;
+  const status = d<0 ? pill('#fee2e2','#991b1b','EXPIRED')
+               : d===0 ? pill('#fee2e2','#991b1b','EXPIRES TODAY')
+               : d<=7 ? pill('#fee2e2','#991b1b','EXPIRING SOON')
+               : d<=30 ? pill('#fef3c7','#92400e','RENEW SOON')
+               : pill('#dcfce7','#166534','ACTIVE');
+  const label = d<0 ? `Expired on <b>${fmtLongDate(exp)}</b> — renew to continue using all features.`
+              : d===0 ? `Valid till <b>${fmtLongDate(exp)}</b> — <b>expires today</b>.`
+              : `Valid till <b>${fmtLongDate(exp)}</b> — <b>${d} day${d!==1?'s':''} left</b>.`;
+  let bar = '';
+  if (d>=0 && CS.plan_assigned_at) {
+    const total = Math.max(1, Math.ceil((new Date(exp)-new Date(CS.plan_assigned_at))/86400000));
+    bar = `<div class="pbar"><i style="width:${Math.max(3,Math.min(100,d/total*100))}%"></i></div>`;
+  }
+  const earlyOK = !isTrial && d>0;
+  const buttons = isTrial
+    ? `<button class="b1" onclick="goPage('pricing')"><i class="ti ti-credit-card"></i> Choose Plan &amp; Pay</button>`
+    : `<button class="b1" onclick="renewPlan('monthly')"><i class="ti ti-refresh"></i> Renew Monthly <span id="rn-m"></span></button>
+       <button class="b2" onclick="renewPlan('yearly')"><i class="ti ti-calendar"></i> Renew Yearly <span id="rn-y"></span></button>`;
+  const note = isTrial ? 'Your free trial ends on the date shown. Pick a plan to continue.'
+             : `Prices include 18% GST.${earlyOK?' Renewing early adds time to your current expiry date.':''} <a onclick="goPage('pricing')">Compare / upgrade plan →</a>`;
+  return `<div class="dash-plan ${state}"><div class="pi"><i class="ti ti-crown"></i></div>
+    <div class="pm"><div class="pt">${isTrial?'Free Trial — ':''}${name} Plan ${status}</div><div class="pd">${label}</div>${bar}</div>
+    <div class="pbtn">${buttons}</div><div class="pnote">${note}</div></div>`;
+}
+
 function dashTile(cls, icon, value, label, sub, page, filter, locked) {
   const f = filter ? `'${filter}'` : 'null';
   return `<div class="dash-tile ${cls}" role="button" tabindex="0" title="Open ${dashEsc(label)}"
@@ -2800,9 +2894,11 @@ function refreshDashboard() {
       <div class="dash-chips">
         <span class="dash-chip"><i class="ti ti-calendar"></i> ${dateStr}</span>
         ${fyLabel?`<span class="dash-chip"><i class="ti ti-report-money"></i> FY ${fyLabel}</span>`:''}
-        ${isMaster?'<span class="dash-chip"><i class="ti ti-shield-check"></i> Master Admin</span>':(planName?`<span class="dash-chip"><i class="ti ti-crown"></i> ${planName} PLAN</span>`:'')}
+        ${isMaster?'<span class="dash-chip"><i class="ti ti-shield-check"></i> Master Admin</span>':(planName?`<span class="dash-chip"><i class="ti ti-crown"></i> ${planName} PLAN${CS?.plan_expiry?' · till '+fmtLongDate(CS.plan_expiry):''}</span>`:'')}
       </div>
     </div>`;
+
+  html += planRenewCardHTML();
 
   // ── Master: platform tiles ──
   if (isMaster) {
@@ -2914,6 +3010,7 @@ function refreshDashboard() {
   }
 
   root.innerHTML = html;
+  fillRenewPrices();
 }
 
 // ═══════════════════════════════════════════════
@@ -4166,7 +4263,17 @@ async function renderPricing() {
                           <i class="ti ti-calendar"></i> Pay Yearly (Save 17%)
                         </button>
                       </div>`
-                    : '<div style="margin-top:8px;padding:4px 12px;background:#dcfce7;border-radius:6px;font-size:11px;color:#166534;font-weight:600">✓ Active</div>'
+                    : `<div style="margin-top:8px;padding:4px 12px;background:#dcfce7;border-radius:6px;font-size:11px;color:#166534;font-weight:600">✓ Active${CS?.plan_expiry?' · till '+fmtLongDate(CS.plan_expiry):''}</div>
+                      <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">
+                        <button onclick="renewPlan('monthly')" class="btn btn-p"
+                          style="padding:6px 12px;font-size:11px;width:100%;justify-content:center;background:${BDR[p.id]};border-color:${BDR[p.id]}">
+                          <i class="ti ti-refresh"></i> Renew Monthly
+                        </button>
+                        <button onclick="renewPlan('yearly')" class="btn"
+                          style="padding:6px 12px;font-size:11px;width:100%;justify-content:center;border-color:${BDR[p.id]};color:${BDR[p.id]}">
+                          <i class="ti ti-calendar"></i> Renew Yearly (Save 17%)
+                        </button>
+                      </div>`
                   }
                 </th>`;
               }).join('')}
@@ -5265,14 +5372,20 @@ async function handleRazorpaySuccess(response, planId, period, totalAmt, baseAmt
     toast('Payment successful! Activating plan...');
 
     var today    = new Date();
-    var expiry   = new Date(today);
+    var todayStr = today.toISOString().split('T')[0];
+    // Same-plan renewal before expiry (not a trial) adds time to the current expiry date;
+    // upgrades, trials and expired plans start from today.
+    var curExp   = CS.plan_expiry ? new Date(CS.plan_expiry) : null;
+    var isTrialP = (CS.plan_assigned_by || '').indexOf('Trial') !== -1;
+    var extended = !!(curExp && curExp > today && CS.plan === planId && !isTrialP);
+    var expiry   = new Date(extended ? curExp : today);
     if (period === 'yearly') {
-      expiry.setFullYear(expiry.getFullYear() + 1);
+      expiry.setUTCFullYear(expiry.getUTCFullYear() + 1);
     } else {
-      expiry.setMonth(expiry.getMonth() + 1);
+      expiry.setUTCMonth(expiry.getUTCMonth() + 1);
     }
     var expiryStr = expiry.toISOString().split('T')[0];
-    var todayStr  = today.toISOString().split('T')[0];
+    var startStr  = extended ? CS.plan_expiry : todayStr;
 
     // Update society plan
     await PATCH('societies', CS.id, {
@@ -5294,7 +5407,7 @@ async function handleRazorpaySuccess(response, planId, period, totalAmt, baseAmt
         total:      totalAmt,
         mode:       'Razorpay',
         ref:        response.razorpay_payment_id,
-        plan_start: todayStr,
+        plan_start: startStr,
         plan_end:   expiryStr,
         status:     'paid'
       })
@@ -5318,7 +5431,7 @@ async function handleRazorpaySuccess(response, planId, period, totalAmt, baseAmt
         'Payment ID: ' + response.razorpay_payment_id + '\n' +
         'Plan: ' + planName + ' (' + period + ')\n' +
         'Amount: Rs.' + totalAmt.toLocaleString('en-IN') + ' (incl. GST)\n' +
-        'Valid Till: ' + expiryStr + '\n\n' +
+        'Valid Till: ' + expiryStr + (extended ? ' (added to your existing validity)' : '') + '\n\n' +
         'Thank you for subscribing to SocietyOS!'
       );
       goPage('dashboard');
