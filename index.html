@@ -261,6 +261,18 @@ tr:hover td{background:#fafafa}
 .dash-plan .b2{background:#fff;color:#1d4ed8;border:1px solid #bfdbfe!important}
 .dash-plan .pnote{font-size:10.5px;color:#64748b;margin-top:6px;width:100%}
 .dash-plan .pnote a{color:#2563eb;cursor:pointer;font-weight:600}
+
+.sr-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.sr-tab{border:1px solid #e2e8f0;background:#fff;border-radius:11px;padding:8px 13px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;display:flex;gap:7px;align-items:center;font-family:inherit;transition:transform .12s,box-shadow .12s}
+.sr-tab:hover{transform:translateY(-2px);box-shadow:0 5px 12px rgba(15,23,42,.12)}
+.sr-tab i{font-size:15px;color:var(--c)}
+.sr-tab span{background:rgba(15,23,42,.08);border-radius:10px;padding:1px 8px;font-size:10px}
+.sr-tab.on{background:var(--c);color:#fff;border-color:var(--c)}
+.sr-tab.on i{color:#fff}.sr-tab.on span{background:rgba(255,255,255,.25)}
+.sr-info{border-radius:11px;padding:10px 14px;margin-bottom:12px;font-size:12px;line-height:1.5;border:1px solid}
+.sr-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-bottom:1px solid #f1f5f9}
+.sr-tools input[type=text],.sr-tools input[type=date]{padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px}
+.sr-foot{padding:10px 16px;font-size:12px;font-weight:600;color:#334155;border-top:1px solid #f1f5f9;background:#f8fafc}
 </style>
 </head>
 <body>
@@ -856,26 +868,7 @@ tr:hover td{background:#fafafa}
 
       <!-- STATUTORY REGISTER -->
       <div class="page" id="page-statutory">
-        <div class="fb" style="margin-bottom:12px">
-          <div class="fc active" data-filter="stat-all">All</div>
-          <div class="fc" data-filter="stat-members">Member Register</div>
-          <div class="fc" data-filter="stat-transfers">Transfers</div>
-          <div class="fc" data-filter="stat-nominees">Nominees</div>
-          <div class="fc" data-filter="stat-charges">Charges</div>
-        </div>
-        <div class="card">
-          <div class="card-head">
-            <h3 id="stat-lbl">Statutory Register</h3>
-            <div style="display:flex;gap:8px">
-              <button class="btn" onclick="exportStatutoryCSV()"><i class="ti ti-download"></i> Export CSV</button>
-              <button class="btn btn-p" onclick="openStatModal(-1)"><i class="ti ti-plus"></i> Add Entry</button>
-            </div>
-          </div>
-          <div class="tbl-wrap"><table>
-            <thead><tr><th>Date</th><th>Register Type</th><th>Flat</th><th>Member Name</th><th>Details</th><th>Remarks</th><th></th></tr></thead>
-            <tbody id="stat-tbody"></tbody>
-          </table></div>
-        </div>
+        <div id="sr-root"></div>
       </div>
 
       <!-- DIGITAL HELPDESK -->
@@ -1976,17 +1969,9 @@ tr:hover td{background:#fafafa}
 
 <!-- STATUTORY MODAL -->
 <div class="mo" id="mo-statutory">
-  <div class="md" style="max-width:560px">
-    <div class="md-head"><h3 id="stat-modal-title">Add Statutory Entry</h3><button class="md-close" onclick="closeModal('mo-statutory')"><i class="ti ti-x"></i></button></div>
-    <div class="md-body"><div class="fg">
-      <div class="fi"><label>Register Type *</label><select id="sr-type"><option>Member Register</option><option>Share Certificate Register</option><option>Transfer Register</option><option>Nominee Register</option><option>Charges Register</option><option>Meeting Register</option><option>Audit Register</option></select></div>
-      <div class="fi"><label>Entry Date *</label><input id="sr-date" type="date"></div>
-      <div class="fi"><label>Wing</label><select id="sr-wing"></select></div>
-      <div class="fi"><label>Flat</label><input id="sr-flat"></div>
-      <div class="fi full"><label>Member Name</label><input id="sr-name"></div>
-      <div class="fi full"><label>Details / Description *</label><textarea id="sr-details" rows="3"></textarea></div>
-      <div class="fi full"><label>Remarks</label><textarea id="sr-remarks" rows="2"></textarea></div>
-    </div></div>
+  <div class="md" style="max-width:680px">
+    <div class="md-head"><h3 id="stat-modal-title">Add Entry</h3><button class="md-close" onclick="closeModal('mo-statutory')"><i class="ti ti-x"></i></button></div>
+    <div class="md-body" style="max-height:68vh;overflow-y:auto"><div class="fg" id="sr-fields"></div></div>
     <div class="md-foot"><button class="btn" onclick="closeModal('mo-statutory')">Cancel</button><button class="btn btn-p" onclick="saveStatutory()"><i class="ti ti-check"></i> Save Entry</button></div>
   </div>
 </div>
@@ -2249,7 +2234,13 @@ function downloadCSV(rows, filename) {
 const PAGE_TITLES = {
   dashboard:'Dashboard', societies:'All Societies', admins:'Manage Admins',
   members:'Member Registry', dues:'Maintenance Dues', services:'Services & AMC',
-  amenities:'Amenities', notices:'Notices & Complaints'
+  amenities:'Amenities', notices:'Notices & Complaints',
+  tenants:'Tenant Registry', rent:'Rent Tracking', accounts:'Accounts', fd:'Fixed Deposits',
+  reports:'Reports & Analytics', pricing:'Upgrade Plan', plans:'Plans & Pricing',
+  payments:'Subscription Payments', 'signup-requests':'Sign Up Requests', actlog:'Activity Log',
+  invoices:'Billing & E-Invoicing', collections:'E-Collections', tax:'E-Tax Records',
+  minutes:'Minutes of Meeting', documents:'Documents Vault', statutory:'Statutory Register',
+  helpdesk:'Digital Helpdesk', staff:'Staff Attendance'
 };
 const PAGE_META = {
   dashboard: ()=> CS ? CS.name : 'Select a society',
@@ -6165,50 +6156,10 @@ async function saveDocument() {
 // 6. STATUTORY REGISTER
 // ══════════════════════════════
 let statutoryList=[], editStatIdx=-1, statFilter='all';
-async function renderStatutory() {
-  try {
-    statutoryList = await GET('statutory_register',`?society_id=eq.${CS.id}&order=entry_date.desc`);
-    const fl = statFilter==='all' ? statutoryList : statutoryList.filter(s=>s.register_type?.toLowerCase().includes(statFilter.replace('stat-','')));
-    $('stat-lbl').textContent = fl.length+' Entr'+(fl.length!==1?'ies':'y');
-    const tb=$('stat-tbody');
-    if(!fl.length){tb.innerHTML='<tr><td colspan="7" class="empty">No entries yet</td></tr>';return;}
-    tb.innerHTML=fl.map((s,idx)=>`<tr>
-      <td style="font-size:11px">${s.entry_date||'—'}</td>
-      <td><span class="badge bb" style="font-size:10px">${s.register_type||'—'}</span></td>
-      <td><strong>${s.flat||'—'}</strong></td>
-      <td style="font-size:11px">${s.member_name||'—'}</td>
-      <td style="font-size:11px">${s.details||'—'}</td>
-      <td style="font-size:11px;color:#64748b">${s.remarks||'—'}</td>
-      <td>
-        <button class="ab" onclick="openStatModal(${statutoryList.indexOf(s)})"><i class="ti ti-edit"></i></button>
-        <button class="ab" onclick="deleteRecord('statutory_register','${s.id}',renderStatutory)" style="color:#ef4444"><i class="ti ti-trash"></i></button>
-      </td></tr>`).join('');
-  }catch(e){toast('Error: '+e.message,false);}
-}
-function openStatModal(idx=-1) {
-  editStatIdx=idx; const s=idx>=0?statutoryList[idx]:null;
-  populateWingSelect('sr-wing');
-  sv('sr-type',s?.register_type); sv('sr-date',s?.entry_date||new Date().toISOString().split('T')[0]);
-  sv('sr-flat',s?.flat); sv('sr-name',s?.member_name); sv('sr-details',s?.details); sv('sr-remarks',s?.remarks);
-  $('stat-modal-title').textContent=idx>=0?'Edit Entry':'Add Statutory Entry';
-  openModal('mo-statutory');
-}
-async function saveStatutory() {
-  const type=fv('sr-type'), details=fv('sr-details').trim();
-  if(!type||!details){toast('Register type and details required',false);return;}
-  const d={society_id:CS.id,register_type:type,entry_date:fv('sr-date')||null,
-    flat:fv('sr-flat'),member_name:fv('sr-name'),details,remarks:fv('sr-remarks')};
-  try{
-    if(editStatIdx>=0) await PATCH('statutory_register',statutoryList[editStatIdx].id,d);
-    else await POST('statutory_register',d);
-    closeModal('mo-statutory'); renderStatutory(); toast('Entry saved ✓');
-  }catch(e){toast('Error: '+e.message,false);}
-}
-function exportStatutoryCSV() {
-  const rows=[['Date','Register Type','Flat','Member','Details','Remarks']];
-  statutoryList.forEach(s=>rows.push([s.entry_date,s.register_type,s.flat,s.member_name,s.details,s.remarks]));
-  downloadCSV(rows,`statutory_register_${CS?.name}_${new Date().toISOString().split('T')[0]}.csv`);
-}
+
+
+
+
 
 // ══════════════════════════════
 // 7. DIGITAL HELPDESK
@@ -7238,6 +7189,431 @@ function refreshInvArrears(flatOverride) {
   const set = () => { const el=document.getElementById('fy-badge-top'); if(el) el.textContent='FY '+currentFY(); };
   set(); document.addEventListener('DOMContentLoaded', set);
 })();
+
+
+// ═══════════════════════════════════════════════
+// STATUTORY REGISTERS (Maharashtra Co-operative Societies Act 1960 / Rules 1961)
+// ═══════════════════════════════════════════════
+const SR_CESS = ['','Transfer of flat','Death','Resignation','Expulsion','Other'];
+const STAT_REGS = {
+  form_i: {
+    type:'Register of Members (Form I)', short:'Register of Members', icon:'ti-book-2', color:'#2563eb', tint:'#eff6ff', bd:'#bfdbfe',
+    title:'REGISTER OF MEMBERS — FORM "I"', ref:'See Rules 32 and 65(1) · Section 38(1), Maharashtra Co-operative Societies Act, 1960',
+    desc:'Official record of every member: name, address, occupation, shares held, date of admission, nominee and date of cessation.',
+    dateKey:'admission_date', importFrom:'members',
+    cols:['sr_no','admission_date','member_name','flat','shares_held','share_cert_no','nominee_name','cessation_date'],
+    fields:[
+      {k:'sr_no',s:'Sr. No.',l:'Serial No.',t:'number'},
+      {k:'admission_date',s:'Admitted',l:'Date of Admission',t:'date',req:1},
+      {k:'entrance_fee_date',l:'Date of Payment of Entrance Fee',t:'date'},
+      {k:'entrance_fee_amt',l:'Entrance Fee (₹)',t:'money'},
+      {k:'member_name',s:'Member',l:'Full Name of Member',t:'text',req:1,full:1},
+      {k:'flat',s:'Flat',l:'Flat / Unit No.',t:'text',req:1},
+      {k:'occupation',s:'Occupation',l:'Occupation',t:'text'},
+      {k:'address',s:'Address',l:'Address',t:'textarea'},
+      {k:'age_at_admission',l:'Age on Date of Admission',t:'number'},
+      {k:'shares_held',s:'Shares',l:'Number of Shares Held',t:'number'},
+      {k:'share_cert_no',s:'Cert. No.',l:'Share Certificate No.',t:'text'},
+      {k:'distinctive_nos',l:'Distinctive Nos. (From – To)',t:'text',ph:'e.g. 101 to 105'},
+      {k:'share_amount',l:'Amount Paid on Shares (₹)',t:'money'},
+      {k:'nominee_name',s:'Nominee',l:'Name of Nominee',t:'text'},
+      {k:'nominee_date',l:'Date Nomination Recorded',t:'date'},
+      {k:'cessation_date',s:'Ceased',l:'Date Ceased to be a Member',t:'date'},
+      {k:'cessation_reason',l:'Reason for Cessation',t:'select',opts:SR_CESS},
+      {k:'remarks',l:'Remarks',t:'textarea'}
+    ]
+  },
+  form_j: {
+    type:null, gen:true, short:'List of Members', icon:'ti-list-details', color:'#7c3aed', tint:'#f5f3ff', bd:'#ddd6fe',
+    title:'LIST OF MEMBERS — FORM "J"', ref:'See Rule 33 · Section 39, Maharashtra Co-operative Societies Act, 1960',
+    desc:'Generated automatically from the Register of Members (Form I) — members who have ceased are left out. Use it for verification, elections and audits.',
+    cols:['sr_no','member_name','flat','address','occupation','shares_held','admission_date'],
+    fields:[
+      {k:'sr_no',s:'Sr. No.',l:'Sr. No.',t:'number'},{k:'member_name',s:'Member',l:'Name of Member',t:'text'},{k:'flat',s:'Flat',l:'Flat / Unit No.',t:'text'},
+      {k:'address',s:'Address',l:'Address',t:'text'},{k:'occupation',s:'Occupation',l:'Occupation',t:'text'},{k:'shares_held',s:'Shares',l:'Shares Held',t:'number'},
+      {k:'admission_date',s:'Admitted',l:'Date of Admission',t:'date'}
+    ]
+  },
+  active: {
+    type:'Register of Active Members (Form J-1)', short:'Active Members', icon:'ti-user-check', color:'#16a34a', tint:'#f0fdf4', bd:'#bbf7d0',
+    title:'LIST OF ACTIVE MEMBERS — FORM "J-1"', ref:'See Rule 65(1-a) (inserted 2014) · Maharashtra Co-operative Societies Rules, 1961',
+    desc:'Tracks members who meet the participation norms (attending general meetings and using society services).',
+    dateKey:'as_on_date',
+    cols:['sr_no','member_name','flat','as_on_date','gm_attended','services_used','status'],
+    fields:[
+      {k:'sr_no',s:'Sr. No.',l:'Serial No.',t:'number'},
+      {k:'as_on_date',s:'As on',l:'As on / Review Date',t:'date',req:1},
+      {k:'member_name',s:'Member',l:'Name of Member',t:'text',req:1,full:1},
+      {k:'flat',s:'Flat',l:'Flat / Unit No.',t:'text',req:1},
+      {k:'gm_attended',s:'GMs attended',l:'General Meetings Attended (in review period)',t:'number'},
+      {k:'services_used',s:'Uses services',l:'Uses Society Services',t:'select',opts:['','Yes','No']},
+      {k:'active_since',l:'Active Since',t:'date'},
+      {k:'status',s:'Status',l:'Status',t:'select',opts:['Active','Inactive'],req:1},
+      {k:'inactive_reason',l:'Reason (if inactive)',t:'text',full:1},
+      {k:'remarks',l:'Remarks',t:'textarea'}
+    ]
+  },
+  nominal: {
+    type:'Register of Nominal Members', short:'Nominal Members', icon:'ti-users', color:'#0d9488', tint:'#f0fdfa', bd:'#99f6e4',
+    title:'REGISTER OF NOMINAL MEMBERS', ref:'See Section 24, Maharashtra Co-operative Societies Act, 1960',
+    desc:'Tenants, occupants and other non-voting / nominal members of the society.',
+    dateKey:'admission_date', importFrom:'tenants',
+    cols:['sr_no','member_name','flat','category','owner_name','admission_date','agreement_to','cessation_date'],
+    fields:[
+      {k:'sr_no',s:'Sr. No.',l:'Serial No.',t:'number'},
+      {k:'admission_date',s:'Admitted',l:'Date of Admission',t:'date',req:1},
+      {k:'member_name',s:'Member',l:'Name of Nominal Member',t:'text',req:1,full:1},
+      {k:'flat',s:'Flat',l:'Flat / Unit No.',t:'text',req:1},
+      {k:'category',s:'Category',l:'Category',t:'select',opts:['Tenant','Occupant','Leave & Licensee','Other']},
+      {k:'owner_name',s:'Owner',l:'Owner / Landlord Name',t:'text',full:1},
+      {k:'fee_amount',l:'Nominal Membership Fee (₹)',t:'money'},
+      {k:'mobile',l:'Mobile',t:'text'},
+      {k:'agreement_from',l:'Agreement From',t:'date'},
+      {k:'agreement_to',s:'Agreement to',l:'Agreement To',t:'date'},
+      {k:'cessation_date',s:'Ceased',l:'Date Ceased',t:'date'},
+      {k:'cessation_reason',l:'Reason for Cessation',t:'text'},
+      {k:'remarks',l:'Remarks',t:'textarea'}
+    ]
+  },
+  nomination: {
+    type:'Nomination Register', short:'Nominations', icon:'ti-file-certificate', color:'#db2777', tint:'#fdf2f8', bd:'#fbcfe8',
+    title:'NOMINATION REGISTER', ref:'See Section 38(1) proviso, Maharashtra Co-operative Societies Act, 1960 (nominee and date the nomination was recorded)',
+    desc:'Nominations made by members for their share or interest in the society.',
+    dateKey:'nomination_date',
+    cols:['sr_no','member_name','flat','nomination_date','nominee_name','relationship','share_pct','revoked_date'],
+    fields:[
+      {k:'sr_no',s:'Sr. No.',l:'Serial No.',t:'number'},
+      {k:'nomination_date',s:'Nominated on',l:'Date of Nomination',t:'date',req:1},
+      {k:'member_name',s:'Member',l:'Name of Member',t:'text',req:1,full:1},
+      {k:'flat',s:'Flat',l:'Flat / Unit No.',t:'text',req:1},
+      {k:'nominee_name',s:'Nominee',l:'Name of Nominee',t:'text',req:1,full:1},
+      {k:'relationship',s:'Relation',l:'Relationship with Member',t:'text'},
+      {k:'nominee_age',l:'Age of Nominee',t:'number'},
+      {k:'share_pct',s:'Share',l:'Share of Nominee (%)',t:'number',pct:1},
+      {k:'recorded_date',l:'Date Recorded by Society',t:'date'},
+      {k:'nominee_address',l:'Address of Nominee',t:'textarea'},
+      {k:'witness',l:'Witness(es)',t:'text',full:1},
+      {k:'revoked_date',s:'Cancelled',l:'Date Changed / Cancelled',t:'date'},
+      {k:'remarks',l:'Remarks',t:'textarea'}
+    ]
+  },
+  assets: {
+    type:'Property & Fixed Assets Register', short:'Property & Assets', icon:'ti-building-warehouse', color:'#d97706', tint:'#fffbeb', bd:'#fde68a',
+    title:'REGISTER OF PROPERTY & FIXED ASSETS', ref:'Immovable property, furniture, fixtures and office equipment of the society',
+    desc:'Record of the society’s immovable property, furniture, fixtures and office equipment with cost, condition and disposal.',
+    dateKey:'acquisition_date', nameKey:'description',
+    cols:['sr_no','category','description','location','acquisition_date','qty','cost','condition'],
+    fields:[
+      {k:'sr_no',s:'Sr. No.',l:'Serial No.',t:'number'},
+      {k:'category',s:'Category',l:'Category',t:'select',req:1,opts:['Immovable Property','Furniture','Fixtures & Fittings','Office Equipment','Lift / Generator / Pumps','Other']},
+      {k:'description',s:'Description',l:'Description of Asset',t:'text',req:1,full:1},
+      {k:'location',s:'Location',l:'Location',t:'text'},
+      {k:'acquisition_date',s:'Acquired',l:'Date of Acquisition',t:'date'},
+      {k:'source',l:'Purchased From / Donated By',t:'text'},
+      {k:'bill_no',l:'Bill / Document No.',t:'text'},
+      {k:'qty',s:'Qty',l:'Quantity',t:'number'},
+      {k:'cost',s:'Cost',l:'Cost (₹)',t:'money',req:1},
+      {k:'dep_rate',l:'Depreciation Rate (%)',t:'number',pct:1},
+      {k:'condition',s:'Condition',l:'Present Condition',t:'select',opts:['','Good','Fair','Needs repair','Out of use']},
+      {k:'disposal_date',l:'Date of Disposal',t:'date'},
+      {k:'disposal_amount',l:'Disposal Amount (₹)',t:'money'},
+      {k:'remarks',l:'Remarks',t:'textarea'}
+    ]
+  },
+  other: {
+    type:null, other:true, short:'Other Entries', icon:'ti-folder', color:'#64748b', tint:'#f8fafc', bd:'#e2e8f0',
+    title:'OTHER STATUTORY ENTRIES', ref:'Earlier entries and any other registers',
+    desc:'Entries made before the dedicated registers were added, and any other register entries.',
+    cols:['entry_date','register_type','flat','member_name','details_text','remarks'],
+    fields:[
+      {k:'register_type',l:'Register Type',t:'select',req:1,opts:['Member Register','Share Certificate Register','Transfer Register','Nominee Register','Charges Register','Meeting Register','Audit Register','Other']},
+      {k:'entry_date',l:'Entry Date',t:'date',req:1},
+      {k:'flat',s:'Flat',l:'Flat',t:'text'},
+      {k:'member_name',s:'Member',l:'Member Name',t:'text',full:1},
+      {k:'details_text',l:'Details / Description',t:'textarea',req:1},
+      {k:'remarks',l:'Remarks',t:'textarea'}
+    ]
+  }
+};
+let statTab = 'form_i', statSearch = '', statAsOn = '';
+
+function srTodayISO(){ return new Date().toISOString().split('T')[0]; }
+function srKnownTypes(){ return Object.values(STAT_REGS).map(r=>r.type).filter(Boolean); }
+
+function srData(row) {
+  let d = row.details;
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch(e) { d = null; } }
+  const plain = (typeof row.details === 'string') ? row.details : '';
+  if (!d || typeof d !== 'object' || Array.isArray(d)) d = {details_text: plain};
+  return Object.assign({}, d, {
+    member_name: d.member_name ?? row.member_name ?? '',
+    flat: d.flat ?? row.flat ?? '',
+    remarks: d.remarks ?? row.remarks ?? '',
+    entry_date: row.entry_date || '',
+    register_type: row.register_type || ''
+  });
+}
+
+function srRows(key) {
+  const reg = STAT_REGS[key];
+  const known = srKnownTypes();
+  const rows = reg.other ? statutoryList.filter(r=>!known.includes(r.register_type))
+                         : statutoryList.filter(r=>r.register_type === reg.type);
+  return rows.slice().sort((a,b) =>
+    ((Number(srData(a).sr_no)||1e9) - (Number(srData(b).sr_no)||1e9)) ||
+    String(a.created_at||'').localeCompare(String(b.created_at||'')));
+}
+
+// Form J — built from Form I (or the Member Registry when Form I is still empty)
+function srFormJ(asOn) {
+  const fi = srRows('form_i');
+  let list = [], from = 'Register of Members (Form I)';
+  if (fi.length) {
+    list = fi.map(srData).filter(d => (!d.admission_date || d.admission_date <= asOn) && (!d.cessation_date || d.cessation_date > asOn));
+  } else {
+    from = 'Member Registry (Form I has no entries yet)';
+    list = members.filter(m=>m.status!=='inactive').map(m=>({
+      member_name:m.name, flat:(m.wing?m.wing+'-':'')+m.flat, occupation:m.occupation||'',
+      address:`Flat ${(m.wing?m.wing+'-':'')+m.flat}, ${CS?.name||''}`, admission_date:m.move_in||'' }));
+  }
+  return { items: list.map((d,i)=>({row:null, d:Object.assign({}, d, {sr_no:i+1})})), from };
+}
+
+function srFmt(f, v) {
+  if (v===undefined || v===null || v==='') return '—';
+  if (f.t==='date')  return fmtDMY(v);
+  if (f.t==='money') return '₹'+Number(v).toLocaleString('en-IN');
+  if (f.pct)         return v+'%';
+  return dashEsc(v);
+}
+function srPlain(f, v) {
+  if (v===undefined || v===null || v==='') return '';
+  if (f.t==='date')  return fmtDMY(v);
+  if (f.t==='money') return Number(v).toLocaleString('en-IN');
+  if (f.pct)         return v+'%';
+  return String(v);
+}
+
+async function renderStatutory() {
+  try { statutoryList = await GET('statutory_register', `?society_id=eq.${CS.id}&order=created_at`); }
+  catch(e) { toast('Error: '+e.message, false); return; }
+  drawStatutory();
+}
+
+function statSwitch(k) { statTab = k; statSearch = ''; drawStatutory(); }
+
+function srItems() {
+  const reg = STAT_REGS[statTab];
+  if (reg.gen) { if (!statAsOn) statAsOn = srTodayISO(); return srFormJ(statAsOn); }
+  return { items: srRows(statTab).map(r=>({row:r, d:srData(r)})), from:'' };
+}
+
+function drawStatutory() {
+  const root = $('sr-root'); if (!root) return;
+  const reg = STAT_REGS[statTab];
+  const known = srKnownTypes();
+  const count = k => {
+    const r = STAT_REGS[k];
+    if (r.gen) return srFormJ(statAsOn || srTodayISO()).items.length;
+    return r.other ? statutoryList.filter(x=>!known.includes(x.register_type)).length
+                   : statutoryList.filter(x=>x.register_type===r.type).length;
+  };
+  const tabs = Object.keys(STAT_REGS).filter(k=>k!=='other' || count('other')>0).map(k => {
+    const r = STAT_REGS[k];
+    return `<button class="sr-tab ${k===statTab?'on':''}" style="--c:${r.color}" onclick="statSwitch('${k}')"><i class="ti ${r.icon}"></i>${r.short}<span>${count(k)}</span></button>`;
+  }).join('');
+  const imp = reg.importFrom ? `<button class="btn" onclick="statImport()"><i class="ti ti-file-import"></i> Import from ${reg.importFrom==='members'?'Members':'Tenants'}</button>` : '';
+  root.innerHTML = `
+    <div class="sr-tabs">${tabs}</div>
+    <div class="sr-info" style="background:${reg.tint};border-color:${reg.bd};color:#334155">
+      <strong style="color:${reg.color}">${reg.title}</strong><br>
+      <span style="font-size:11px;color:#64748b">${reg.ref}</span><br>${reg.desc}
+      <div id="sr-from" style="margin-top:4px;font-size:11px;color:#64748b"></div>
+    </div>
+    <div class="card">
+      <div class="sr-tools">
+        <input type="text" id="sr-search" placeholder="🔍 Search this register…" value="${dashEsc(statSearch)}" oninput="statSearch=this.value;drawStatBody()" style="min-width:210px">
+        ${reg.gen?`<label style="font-size:12px;color:#64748b">As on <input type="date" id="sr-ason" value="${statAsOn||srTodayISO()}" onchange="statAsOn=this.value;drawStatBody()"></label>`:''}
+        <span style="flex:1"></span>
+        ${imp}
+        <button class="btn" onclick="statPrint()"><i class="ti ti-printer"></i> Print Register</button>
+        <button class="btn" onclick="statExport()"><i class="ti ti-download"></i> Export CSV</button>
+        ${reg.gen?'':`<button class="btn btn-p" onclick="openStatModal(-1)"><i class="ti ti-plus"></i> Add Entry</button>`}
+      </div>
+      <div class="tbl-wrap"><table><thead id="sr-thead"></thead><tbody id="sr-tbody"></tbody></table></div>
+      <div class="sr-foot" id="sr-foot" style="display:none"></div>
+    </div>`;
+  drawStatBody();
+}
+
+function drawStatBody() {
+  const reg = STAT_REGS[statTab];
+  const ds = srItems();
+  let items = ds.items;
+  const q = statSearch.toLowerCase().trim();
+  if (q) items = items.filter(it => Object.values(it.d).join(' ').toLowerCase().includes(q));
+  const cols = reg.cols.map(k => reg.fields.find(f=>f.k===k) || {k, l:k.replace(/_/g,' '), t:'text'});
+  const labelOf = f => (f.k==='entry_date'?'Date':f.k==='register_type'?'Register':f.k==='details_text'?'Details':(f.s||f.l));
+  $('sr-thead').innerHTML = `<tr>${cols.map(f=>`<th>${labelOf(f)}</th>`).join('')}${reg.gen?'':'<th></th>'}</tr>`;
+  const from = $('sr-from'); if (from) from.textContent = reg.gen ? `Source: ${ds.from} · as on ${fmtDMY(statAsOn||srTodayISO())} · ${ds.items.length} member(s)` : '';
+  const tb = $('sr-tbody');
+  if (!items.length) {
+    tb.innerHTML = `<tr><td colspan="${cols.length+1}" class="empty">${q?'No entries match your search':'No entries yet'+(reg.gen?'':' — click “Add Entry”'+(reg.importFrom?' or import them':''))}</td></tr>`;
+  } else {
+    tb.innerHTML = items.map((it,i) => {
+      const tds = cols.map(f => {
+        const v = it.d[f.k];
+        if (f.k==='sr_no') return `<td style="font-weight:700">${v||i+1}</td>`;
+        if (f.k==='member_name'||f.k==='description') return `<td style="font-weight:600">${srFmt(f,v)}</td>`;
+        return `<td style="font-size:12px">${srFmt(f,v)}</td>`;
+      }).join('');
+      const act = reg.gen ? '' : `<td style="white-space:nowrap">
+        <button class="ab" onclick="openStatModal(${statutoryList.indexOf(it.row)})" title="Edit"><i class="ti ti-edit"></i></button>
+        <button class="ab" onclick="deleteRecord('statutory_register','${it.row.id}',renderStatutory)" style="color:#ef4444" title="Delete"><i class="ti ti-trash"></i></button></td>`;
+      return `<tr>${tds}${act}</tr>`;
+    }).join('');
+  }
+  const foot = $('sr-foot');
+  if (foot) {
+    if (reg.fields.some(f=>f.k==='cost') && ds.items.length) {
+      const tot = ds.items.reduce((s,it)=>s+Number(it.d.cost||0),0);
+      foot.style.display='block'; foot.textContent = `Total cost of assets listed: ₹${tot.toLocaleString('en-IN')}`;
+    } else foot.style.display='none';
+  }
+}
+
+function openStatModal(idx=-1) {
+  const reg = STAT_REGS[statTab]; if (!reg || reg.gen) return;
+  editStatIdx = idx;
+  const row = idx>=0 ? statutoryList[idx] : null;
+  const d = row ? srData(row) : {};
+  $('sr-fields').innerHTML = reg.fields.map(f => {
+    const id = 'srf-'+f.k;
+    const full = (f.t==='textarea' || f.full) ? ' full' : '';
+    let inp;
+    if (f.t==='textarea') inp = `<textarea id="${id}" rows="2"></textarea>`;
+    else if (f.t==='select') inp = `<select id="${id}">${f.opts.map(o=>`<option value="${o}">${o||'— Select —'}</option>`).join('')}</select>`;
+    else inp = `<input id="${id}" type="${f.t==='money'?'number':f.t}" ${(f.t==='money'||f.t==='number')?'step="any" min="0"':''} placeholder="${f.ph||''}">`;
+    return `<div class="fi${full}"><label>${f.l}${f.req?' *':''}</label>${inp}</div>`;
+  }).join('');
+  const nextSr = Math.max(0, ...srRows(statTab).map(r=>Number(srData(r).sr_no)||0)) + 1;
+  reg.fields.forEach(f => {
+    let v = d[f.k];
+    if (f.k==='sr_no' && !row) v = nextSr;
+    if (!row && f.k==='as_on_date') v = srTodayISO();
+    if (!row && f.k==='status') v = 'Active';
+    sv('srf-'+f.k, v===undefined||v===null ? '' : v);
+  });
+  $('stat-modal-title').textContent = (idx>=0 ? 'Edit — ' : 'Add — ') + reg.short;
+  openModal('mo-statutory');
+}
+
+async function saveStatutory() {
+  const reg = STAT_REGS[statTab]; if (!reg || reg.gen) return;
+  const o = {};
+  for (const f of reg.fields) {
+    let v = fv('srf-'+f.k); if (typeof v==='string') v = v.trim();
+    if (f.req && (v===''||v===null)) { toast(f.l+' is required', false); return; }
+    if (v!=='' && (f.t==='number'||f.t==='money')) v = Number(v);
+    o[f.k] = v;
+  }
+  let row;
+  if (reg.other) {
+    row = { society_id:CS.id, register_type:o.register_type, entry_date:o.entry_date||null, flat:o.flat||'', member_name:o.member_name||'', details:o.details_text, remarks:o.remarks||'' };
+  } else {
+    row = { society_id:CS.id, register_type:reg.type, entry_date:(o[reg.dateKey]||null), flat:o.flat||o.location||'', member_name:(o[reg.nameKey||'member_name']||''), details:o, remarks:o.remarks||'' };
+  }
+  try {
+    if (editStatIdx>=0) await PATCH('statutory_register', statutoryList[editStatIdx].id, row);
+    else await POST('statutory_register', row);
+    closeModal('mo-statutory'); await renderStatutory(); toast('Entry saved ✓');
+  } catch(e) { toast('Error: '+e.message, false); }
+}
+
+// ── Import helpers (one bulk insert) ──
+async function statImport() {
+  const reg = STAT_REGS[statTab];
+  const key = (f,n) => String(f||'').toLowerCase()+'|'+String(n||'').toLowerCase();
+  const have = new Set(srRows(statTab).map(r=>{ const d=srData(r); return key(d.flat,d.member_name); }));
+  let sr = Math.max(0, ...srRows(statTab).map(r=>Number(srData(r).sr_no)||0));
+  let rows = [];
+  const addr = fl => `Flat ${fl}, ${CS.name}${CS.address?', '+CS.address:''}${CS.city?', '+CS.city:''}`;
+  if (reg.importFrom==='members') {
+    const live = members.filter(m=>m.status!=='inactive');
+    const todo = live.filter(m=>!have.has(key((m.wing?m.wing+'-':'')+m.flat, m.name)));
+    if (!todo.length) { toast(live.length?'All members are already in this register':'No active members in the Member Registry', live.length?true:false); return; }
+    if (!confirm(`Import ${todo.length} member(s) into the Register of Members?\n\nInactive members are skipped. The admission date is taken from each member’s move-in date — please correct it, and add share details, afterwards.`)) return;
+    rows = todo.map(m => {
+      sr++;
+      const fl = (m.wing?m.wing+'-':'')+m.flat;
+      let age = ''; if (m.dob && m.move_in) { const a = Math.floor((new Date(m.move_in)-new Date(m.dob))/31557600000); if (a>0 && a<120) age = a; }
+      const d = {sr_no:sr, admission_date:m.move_in||'', member_name:m.name, flat:fl, address:addr(fl), occupation:m.occupation||'', age_at_admission:age, remarks:''};
+      return {society_id:CS.id, register_type:reg.type, entry_date:m.move_in||null, flat:fl, member_name:m.name, details:d, remarks:''};
+    });
+  } else {
+    const act = tenants.filter(t=>!t.status || t.status==='active');
+    const todo = act.filter(t=>!have.has(key((t.wing?t.wing+'-':'')+t.flat, t.tenant_name)));
+    if (!todo.length) { toast(act.length?'All tenants are already in this register':'No active tenants in the Tenant Registry', act.length?true:false); return; }
+    if (!confirm(`Import ${todo.length} tenant(s) as nominal members?\n\nThe admission date is taken from the agreement start date.`)) return;
+    rows = todo.map(t => {
+      sr++;
+      const fl = (t.wing?t.wing+'-':'')+t.flat;
+      const d = {sr_no:sr, admission_date:t.agree_start||'', member_name:t.tenant_name, flat:fl, category:'Tenant', owner_name:t.owner_name||'', mobile:t.tenant_mobile||'', agreement_from:t.agree_start||'', agreement_to:t.agree_end||'', remarks:''};
+      return {society_id:CS.id, register_type:reg.type, entry_date:t.agree_start||null, flat:fl, member_name:t.tenant_name, details:d, remarks:''};
+    });
+  }
+  try { await POST('statutory_register', rows); await renderStatutory(); toast(`✓ ${rows.length} entr${rows.length!==1?'ies':'y'} imported`); }
+  catch(e) { toast('Error: '+e.message, false); }
+}
+
+// ── Print & CSV ──
+function statOutputFields() { return STAT_REGS[statTab].fields; }
+
+function statExport() {
+  const reg = STAT_REGS[statTab], ds = srItems(), fs = statOutputFields();
+  const rows = [fs.map(f=>f.l)];
+  ds.items.forEach((it,i) => rows.push(fs.map(f => f.k==='sr_no' ? (it.d.sr_no||i+1) : srPlain(f, it.d[f.k]))));
+  downloadCSV(rows, `${reg.short.replace(/[^A-Za-z0-9]+/g,'_')}_${(CS?.name||'society').replace(/[^A-Za-z0-9]+/g,'_')}_${srTodayISO()}.csv`);
+}
+
+function statPrint() {
+  const reg = STAT_REGS[statTab], ds = srItems(), fs = statOutputFields();
+  const small = fs.length > 11;
+  const addrLine = [CS?.address, CS?.city, CS?.state, CS?.pincode].filter(Boolean).join(', ');
+  const regNo = CS?.registration_no || CS?.reg_no || '';
+  const body = ds.items.map((it,i) => `<tr>${fs.map(f => {
+    const v = f.k==='sr_no' ? (it.d.sr_no||i+1) : srPlain(f, it.d[f.k]);
+    return `<td>${dashEsc(v)}</td>`;
+  }).join('')}</tr>`).join('') || `<tr><td colspan="${fs.length}" style="text-align:center;padding:14px">No entries</td></tr>`;
+  const total = fs.some(f=>f.k==='cost') ? `<tr><td colspan="${fs.length}" style="text-align:right;font-weight:bold">Total cost: Rs. ${ds.items.reduce((s,it)=>s+Number(it.d.cost||0),0).toLocaleString('en-IN')}</td></tr>` : '';
+  const asOn = reg.gen ? `<div style="text-align:center;margin-top:4px">As on ${fmtDMY(statAsOn||srTodayISO())}</div>` : '';
+  const w = window.open('', '_blank');
+  if (!w) { toast('Please allow pop-ups to print', false); return; }
+  w.document.write(`<!DOCTYPE html><html><head><title>${dashEsc(reg.short)}</title><style>
+    @page{size:A4 landscape;margin:12mm}
+    body{font-family:Arial,sans-serif;color:#000;font-size:${small?9:11}px}
+    .hd{text-align:center;line-height:1.5}
+    table{border-collapse:collapse;width:100%;margin-top:12px}
+    th,td{border:1px solid #000;padding:${small?3:5}px ${small?4:6}px;vertical-align:top;text-align:left}
+    th{background:#eee}
+    .sg{display:flex;justify-content:space-between;margin-top:46px;font-size:11px}
+    .ft{margin-top:18px;font-size:9px;color:#555;text-align:center}
+  </style></head><body>
+    <div class="hd">
+      <div style="font-size:15px;font-weight:bold">${dashEsc((CS?.name||'').toUpperCase())}</div>
+      ${regNo?`<div>Regn. No. ${dashEsc(regNo)}</div>`:''}
+      ${addrLine?`<div>${dashEsc(addrLine)}</div>`:''}
+      <div style="font-size:13px;font-weight:bold;margin-top:8px">${dashEsc(reg.title)}</div>
+      <div style="font-size:10px">${dashEsc(reg.ref)}</div>
+      ${asOn}
+    </div>
+    <table><thead><tr>${fs.map(f=>`<th>${dashEsc(f.l)}</th>`).join('')}</tr></thead><tbody>${body}${total}</tbody></table>
+    <div class="sg"><div>Secretary: ____________________</div><div>Chairman: ____________________</div></div>
+    <div class="ft">Printed on ${fmtDMY(srTodayISO())} from SocietyOS · Please verify the layout against your society’s prescribed form before filing.</div>
+  </body></html>`);
+  w.document.close();
+  setTimeout(()=>w.print(), 500);
+}
 
 // ── MOBILE SIDEBAR ────────────────────────────────────────
 function toggleSidebar() {
