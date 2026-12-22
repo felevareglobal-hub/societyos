@@ -746,6 +746,7 @@ tr:hover td{background:#fafafa}
           <div class="sc"><div class="lb">Unpaid</div><div class="vl" id="inv-unpaid" style="color:#991b1b">₹0</div></div>
         </div>
         <!-- Filters -->
+        <div id="inv-bill-banner"></div>
         <div class="sb-bar" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <span id="inv-cur-fy" style="padding:6px 12px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;font-size:11px;font-weight:700"></span>
           <select id="inv-fy-filter" onchange="filterInvoices()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff;min-width:160px">
@@ -1709,13 +1710,45 @@ tr:hover td{background:#fafafa}
   </div>
 </div>
 
+<!-- INVOICE PAYMENT MODAL -->
+<div class="mo" id="mo-inv-payment">
+  <div class="md" style="max-width:580px">
+    <div class="md-head">
+      <div><h3>Record Payment</h3><p id="ip-sub" style="font-size:11px;color:#64748b;margin-top:2px"></p></div>
+      <button class="md-close" onclick="closeModal('mo-inv-payment')"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="md-body" style="max-height:70vh;overflow-y:auto">
+      <div id="ip-summary" style="padding:10px 14px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12px;margin-bottom:12px"></div>
+      <div class="fg">
+        <div class="fi"><label>Payment Date *</label><input id="ip-date" type="date"></div>
+        <div class="fi"><label>Mode of Payment *</label>
+          <select id="ip-mode" onchange="invPayModeChanged()">
+            <option>Cheque</option><option>UPI</option><option>NEFT</option><option>RTGS</option><option>IMPS</option>
+            <option>Cash</option><option>Card</option><option>Online (Razorpay)</option><option>Other</option>
+          </select></div>
+        <div class="fi"><label>Amount Received (₹) *</label><input id="ip-amt" type="number" step="any" min="0"></div>
+        <div class="fi ip-chq"><label>Cheque No. *</label><input id="ip-chq-no" placeholder="6-digit cheque number"></div>
+        <div class="fi ip-chq"><label>Cheque Date</label><input id="ip-chq-date" type="date"></div>
+        <div class="fi ip-chq"><label>Bank / Branch</label><input id="ip-bank" placeholder="e.g. HDFC Bank, Andheri"></div>
+        <div class="fi full ip-ref"><label>Transaction / UTR / Reference No.</label><input id="ip-ref" placeholder="e.g. UPI ref / UTR / payment id"></div>
+        <div class="fi full"><label>Notes</label><input id="ip-notes" placeholder="Optional"></div>
+      </div>
+      <div id="ip-list" style="margin-top:14px"></div>
+    </div>
+    <div class="md-foot">
+      <button class="btn" onclick="closeModal('mo-inv-payment')">Close</button>
+      <button class="btn btn-p" onclick="saveInvPayment()"><i class="ti ti-check"></i> Save Payment</button>
+    </div>
+  </div>
+</div>
+
 <!-- INVOICE TEMPLATE MODAL -->
 <div class="mo" id="mo-inv-template">
   <div class="md" style="max-width:620px">
     <div class="md-head">
       <div>
-        <h3>Invoice Template</h3>
-        <p style="font-size:11px;color:#64748b;margin-top:2px">Set default charge heads — auto-loaded for every new invoice</p>
+        <h3>Invoice Template &amp; Billing Settings</h3>
+        <p style="font-size:11px;color:#64748b;margin-top:2px">Billing frequency and default charge heads — loaded automatically for every new invoice</p>
       </div>
       <button class="md-close" onclick="closeModal('mo-inv-template')"><i class="ti ti-x"></i></button>
     </div>
@@ -1738,6 +1771,14 @@ tr:hover td{background:#fafafa}
           </thead>
           <tbody id="tmpl-items-body"></tbody>
         </table>
+      </div>
+      <div class="fg" style="margin-bottom:12px;padding:12px 14px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px">
+        <div class="fi"><label>Billing Frequency</label>
+          <select id="tmpl-freq"><option value="monthly">Monthly</option><option value="quarterly">Quarterly (3 months)</option><option value="half">Half-yearly (6 months)</option><option value="yearly">Yearly</option></select></div>
+        <div class="fi"><label>Due date — days after invoice date</label><input id="tmpl-due" type="number" min="0" value="15"></div>
+        <div class="fi full"><label>The amounts in the charge table above are for</label>
+          <select id="tmpl-basis"><option value="month">One month — multiplied by the months in each billing period</option><option value="period">The whole billing period — used as entered</option></select></div>
+        <div class="fi full" style="font-size:11px;color:#0369a1">Periods follow the financial year (April–March), e.g. quarterly = Apr–Jun, Jul–Sep, Oct–Dec, Jan–Mar.</div>
       </div>
       <div style="margin-bottom:12px;padding:10px 14px;background:#fef3c7;border:1px solid #fde68a;border-radius:8px;font-size:12px;color:#92400e;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <i class="ti ti-percentage"></i>
@@ -1767,20 +1808,18 @@ tr:hover td{background:#fafafa}
     </div>
     <div class="md-body">
       <div class="fg">
-        <div class="fi"><label>Invoice Month / Period *</label><input id="bulk-period" placeholder="e.g. August 2026"></div>
+        <div class="fi full"><label>Billing Period *</label><select id="bulk-period" onchange="bulkPeriodChanged()"></select></div>
         <div class="fi"><label>Invoice Date *</label><input id="bulk-date" type="date"></div>
         <div class="fi"><label>Due Date</label><input id="bulk-due" type="date"></div>
         <div class="fi"><label>Starting Invoice No *</label><input id="bulk-start-no" placeholder="e.g. INV-2026-001"></div>
         <div class="fi full"><label>Notes (same for all)</label><textarea id="bulk-notes" rows="2" placeholder="e.g. Please pay before due date"></textarea></div>
+        <div class="fi full"><label>Charges for each flat</label><select id="bulk-source"><option value="last">Same as the flat’s previous invoice (keeps flat-wise amounts) — template for new flats</option><option value="template">Society template for every flat</option></select></div>
         <div class="fi full"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:500"><input type="checkbox" id="bulk-arrears" checked style="width:15px;height:15px"> Add arrears + interest @ <span id="bulk-int-rate">12</span>% p.a. for members with outstanding invoices</label></div>
       </div>
-      <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:12px;color:#92400e;margin-top:8px">
-        <i class="ti ti-alert-triangle" style="margin-right:6px"></i>
-        This will generate <strong id="bulk-count">0</strong> invoices — one for each active member using the saved template charges.
-      </div>
+      <div id="bulk-summary" style="background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:12px;color:#92400e;margin-top:8px"></div>
       <!-- Preview template charges -->
       <div style="margin-top:12px">
-        <div style="font-size:12px;font-weight:600;color:#475569;margin-bottom:6px">Template Charges (amounts editable):</div>
+        <div style="font-size:12px;font-weight:600;color:#475569;margin-bottom:6px">Template charges (used for flats with no previous invoice) — <span id="bulk-basis-note"></span>:</div>
         <div id="bulk-tmpl-preview" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden"></div>
       </div>
     </div>
@@ -1807,6 +1846,7 @@ tr:hover td{background:#fafafa}
           <div id="iv-member-hint" style="font-size:11px;color:#16a34a;margin-top:4px;display:none;padding:6px 10px;background:#f0fdf4;border-radius:6px;border:1px solid #bbf7d0"></div>
         </div>
         <div class="fi"><label>Due Date</label><input id="iv-due" type="date"></div>
+        <div class="fi full"><label>Billing Period</label><select id="iv-period" onchange="invPeriodChanged()"></select></div>
       </div>
 
       <!-- Dynamic Line Items -->
@@ -1826,6 +1866,7 @@ tr:hover td{background:#fafafa}
                 <th style="padding:8px 10px;text-align:right;font-weight:600;color:#64748b;width:20%">Amount (₹)</th>
                 <th style="padding:8px 10px;text-align:right;font-weight:600;color:#64748b;width:15%">GST %</th>
                 <th style="padding:8px 10px;text-align:right;font-weight:600;color:#64748b;width:15%">Total (₹)</th>
+                <th title="Repeat this charge in every billing period" style="padding:8px 4px;text-align:center;font-weight:600;color:#64748b;width:6%">↻</th>
                 <th style="padding:8px 10px;width:5%"></th>
               </tr>
             </thead>
@@ -1835,11 +1876,12 @@ tr:hover td{background:#fafafa}
                 <td colspan="2" style="padding:8px 10px;font-weight:600;font-size:12px">Grand Total</td>
                 <td style="padding:8px 10px;text-align:right;font-size:11px;color:#64748b" id="iv-gst-total"></td>
                 <td style="padding:8px 10px;text-align:right;font-weight:700;color:#1a3c6e;font-size:13px" id="iv-grand-total">₹0</td>
-                <td></td>
+                <td></td><td></td>
               </tr>
             </tfoot>
           </table>
         </div>
+        <div id="iv-src-note" style="display:none;margin-top:8px;padding:8px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:7px;font-size:12px;color:#1e40af"></div>
         <div id="iv-arrears-note" style="display:none;margin-top:8px;padding:8px 12px;background:#fef3c7;border:1px solid #fde68a;border-radius:7px;font-size:12px;color:#92400e"></div>
         <div id="iv-amt-words" style="display:none;margin-top:8px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:7px;font-size:12px;font-weight:600;color:#16a34a;font-style:italic"></div>
         <div style="font-size:11px;color:#94a3b8;margin-top:6px"><i class="ti ti-info-circle"></i> Click on any field to edit. GST is calculated per line item.</div>
@@ -1852,13 +1894,13 @@ tr:hover td{background:#fafafa}
       </div>
 
       <div class="fg" style="margin-top:14px">
-        <div class="fi"><label>Status</label><select id="iv-status"><option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="partial">Partial</option></select></div>
-        <div class="fi"><label>Payment Mode</label><select id="iv-mode"><option>UPI</option><option>Cash</option><option>Bank Transfer</option><option>Cheque</option><option>NEFT</option><option>RTGS</option></select></div>
+        <div class="fi full"><label>Payment Status</label><div id="iv-paystat" style="padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#f8fafc"></div></div>
         <div class="fi full"><label>Notes</label><textarea id="iv-notes" rows="2" placeholder="e.g. Please pay before due date to avoid late fees"></textarea></div>
       </div>
     </div>
     <div class="md-foot">
       <button class="btn" onclick="closeModal('mo-invoice')">Cancel</button>
+      <button class="btn" id="iv-pay-btn" onclick="payFromEdit()" style="background:#f0fdf4;color:#166534;border-color:#bbf7d0"><i class="ti ti-cash"></i> Record Payment</button>
       <button class="btn" onclick="previewInvoice()" style="background:#f0f9ff;color:#0369a1;border-color:#bae6fd"><i class="ti ti-eye"></i> Preview</button>
       <button class="btn btn-p" onclick="saveInvoice()"><i class="ti ti-check"></i> Save Invoice</button>
     </div>
@@ -3007,10 +3049,13 @@ function refreshDashboard() {
 // ═══════════════════════════════════════════════
 // MEMBERS
 // ═══════════════════════════════════════════════
-function populateWingSelect() {
-  const w=wings();
-  $('m-wing').innerHTML=w.map(x=>`<option>${x}</option>`).join('');
-  $('mem-wing').innerHTML='<option value="">All Wings</option>'+w.map(x=>`<option>${x}</option>`).join('');
+function populateWingSelect(id) {
+  const w = wings();
+  if (id) { const el = $(id); if (el) el.innerHTML = w.map(x=>`<option>${x}</option>`).join(''); return; }
+  // no argument: the Members page dropdowns
+  const mw = $('m-wing'), fw = $('mem-wing');
+  if (mw) { const cur = mw.value; mw.innerHTML = w.map(x=>`<option>${x}</option>`).join(''); if (cur) mw.value = cur; }
+  if (fw) { const cur = fw.value; fw.innerHTML = '<option value="">All Wings</option>'+w.map(x=>`<option>${x}</option>`).join(''); fw.value = cur; }
 }
 function renderMembers() {
   populateWingSelect();
@@ -5439,11 +5484,7 @@ async function handleRazorpaySuccess(response, planId, period, totalAmt, baseAmt
 // ═══════════════════════════════════════════════
 
 // ── Helper: populate wing selects ──
-function populateWingSelect(id) {
-  const w = wings();
-  const el = $(id);
-  if (el) el.innerHTML = w.map(x=>`<option>${x}</option>`).join('');
-}
+
 
 // ══════════════════════════════
 // 1. BILLING & E-INVOICING (Dynamic Line Items)
@@ -5462,8 +5503,8 @@ const DEFAULT_CHARGES = [
   {desc:'Cultural Society Charges', amt:0, gst:0},
   {desc:'Water Charges', amt:0, gst:0},
   {desc:'Electricity Charges', amt:0, gst:0},
-  {desc:'Late Payment Fee', amt:0, gst:0},
-  {desc:'Transfer Fee', amt:0, gst:18},
+  {desc:'Late Payment Fee', amt:0, gst:0, rec:false},
+  {desc:'Transfer Fee', amt:0, gst:18, rec:false},
 ];
 
 function getIndianFY(dateStr) {
@@ -5503,7 +5544,7 @@ async function renderInvoices() {
         flatSet.map(f=>`<option value="${f}" ${f===curFlat?'selected':''}>${f}</option>`).join('');
     }
 
-    filterInvoices();
+    filterInvoices(); renderBillBanner();
   } catch(e) { toast('Error: '+e.message, false); }
 }
 
@@ -5519,15 +5560,16 @@ function filterInvoices() {
     if (fy !== 'all' && getIndianFY(i.invoice_date) !== fy) return false;
     if (status !== 'all' && st !== status) return false;
     if (flat !== 'all' && i.flat !== flat) return false;
-    if (search && !`${i.invoice_no||''} ${i.member_name||''} ${i.flat||''}`.toLowerCase().includes(search)) return false;
+    if (search && !`${i.invoice_no||''} ${i.member_name||''} ${i.flat||''} ${i.period_label||''}`.toLowerCase().includes(search)) return false;
     return true;
   });
 
-  // Carried-forward invoices are already included in a later invoice, so they are left out of the totals
-  const live   = filtered.filter(i => invStatus(i, carried) !== 'carried');
-  const total  = live.reduce((s,i)=>s+Number(i.total||0),0);
-  const paid   = live.filter(i=>i.status==='paid').reduce((s,i)=>s+Number(i.total||0),0);
-  const unpaid = live.filter(i=>i.status==='unpaid'||i.status==='partial').reduce((s,i)=>s+Number(i.total||0),0);
+  // A carried-forward invoice's unpaid balance now sits inside a later invoice, so only what was actually paid counts
+  const live     = filtered.filter(i => invStatus(i, carried) !== 'carried');
+  const carriedR = filtered.filter(i => invStatus(i, carried) === 'carried');
+  const total  = live.reduce((s,i)=>s+Number(i.total||0),0) + carriedR.reduce((s,i)=>s+invPaid(i),0);
+  const paid   = filtered.reduce((s,i)=>s+invPaid(i),0);
+  const unpaid = live.reduce((s,i)=>s+invBalance(i),0);
   $('inv-count').textContent = filtered.length;
   $('inv-total').textContent = '₹'+total.toLocaleString('en-IN');
   $('inv-paid').textContent  = '₹'+paid.toLocaleString('en-IN');
@@ -5546,22 +5588,26 @@ function filterInvoices() {
     const ifx=getIndianFY(i.invoice_date);
     const st=invStatus(i, carried);
     const hasArr=parseItems(i).some(it=>it.kind==='arrears');
+    const pays=invPayments(i), last=pays[pays.length-1];
+    const sub = st==='partial' ? `<div style="font-size:9px;color:#92400e;margin-top:2px">Bal ₹${invBalance(i).toLocaleString('en-IN')}</div>`
+              : (st==='paid' && last) ? `<div style="font-size:9px;color:#64748b;margin-top:2px">${dashEsc(last.mode||'')} · ${fmtDMY(last.date)}</div>` : '';
     return `<tr style="${st==='carried'?'opacity:.6':''}">
-      <td style="font-weight:600;font-size:11px">${i.invoice_no||'—'}<br><span style="font-size:9px;color:#94a3b8;font-weight:400">FY ${ifx||'—'}</span>${hasArr?'<br><span style="font-size:9px;color:#991b1b;font-weight:600">incl. arrears</span>':''}</td>
-      <td><strong>${i.flat||'—'}</strong></td>
-      <td style="font-size:11px">${i.member_name||'—'}</td>
+      <td style="font-weight:600;font-size:11px">${dashEsc(i.invoice_no||'—')}<br><span style="font-size:9px;color:#94a3b8;font-weight:400">FY ${ifx||'—'}</span>${i.period_label?`<br><span style="font-size:9px;color:#2563eb;font-weight:600">${dashEsc(i.period_label)}</span>`:''}${hasArr?'<br><span style="font-size:9px;color:#991b1b;font-weight:600">incl. arrears</span>':''}</td>
+      <td><strong>${dashEsc(i.flat||'—')}</strong></td>
+      <td style="font-size:11px">${dashEsc(i.member_name||'—')}</td>
       <td style="font-size:11px">${i.invoice_date||'—'}</td>
       <td style="font-size:11px;color:${daysUntil(i.due_date)<0&&st!=='paid'?'#991b1b':'inherit'}">${i.due_date||'—'}</td>
       <td>₹${Number(i.subtotal||0).toLocaleString('en-IN')}</td>
       <td>₹${Number(i.tax||0).toLocaleString('en-IN')}</td>
       <td style="font-weight:700">₹${Number(i.total||0).toLocaleString('en-IN')}</td>
-      <td><span class="badge ${sc[st]||'bb'}">${st==='carried'?'CARRIED FWD':st.toUpperCase()}</span></td>
-      <td>
+      <td><span class="badge ${sc[st]||'bb'}">${st==='carried'?'CARRIED FWD':st.toUpperCase()}</span>${sub}</td>
+      <td style="white-space:nowrap">
         <button class="ab" onclick="openInvoiceModal(${idx})" title="Edit"><i class="ti ti-edit"></i></button>
+        <button class="ab" onclick="openInvPayModal(${idx})" style="color:#16a34a" title="Record payment"><i class="ti ti-cash"></i></button>
         <button class="ab" onclick="viewInvoice(${idx})" style="color:#2563eb" title="Preview"><i class="ti ti-eye"></i></button>
         <button class="ab" onclick="shareInvoiceWhatsApp(${idx})" style="color:#25D366" title="Send WhatsApp"><i class="ti ti-brand-whatsapp"></i></button>
         <button class="ab" onclick="shareInvoiceEmail(${idx})" style="color:#ea4335" title="Send Email"><i class="ti ti-mail"></i></button>
-        <button class="ab" onclick="deleteRecord('invoices','${i.id}',renderInvoices)" style="color:#ef4444"><i class="ti ti-trash"></i></button>
+        <button class="ab" onclick="deleteRecord('invoices','${i.id}',renderInvoices)" style="color:#ef4444" title="Delete"><i class="ti ti-trash"></i></button>
       </td></tr>`;
   }).join('');
 }
@@ -5602,7 +5648,7 @@ function autoFillInvMember() {
 
   if (match) {
     sv('iv-name', match.name||'');
-    if (editInvIdx < 0) refreshInvArrears(match.flat);
+    if (editInvIdx < 0) { loadItemsForFlat(match.flat); refreshInvArrears(match.flat); }
     if (hint) {
       hint.style.display = 'block';
       hint.style.color = '#16a34a';
@@ -5623,13 +5669,13 @@ function autoFillInvMember() {
   }
 }
 
-function addInvoiceItem(desc='', amt=0, gst=0) {
-  invItems.push({desc, amt, gst});
+function addInvoiceItem(desc='', amt=0, gst=0, rec=true) {
+  invItems.push({desc, amt, gst, rec}); _invDirty = true;
   renderInvItems();
 }
 
 function removeInvoiceItem(idx) {
-  invItems.splice(idx,1);
+  invItems.splice(idx,1); _invDirty = true;
   renderInvItems();
 }
 
@@ -5658,7 +5704,7 @@ function numberToWords(num) {
 function renderInvItems() {
   const tb=$('iv-items-body');
   if(!invItems.length){
-    tb.innerHTML=`<tr><td colspan="5" style="padding:12px;text-align:center;color:#94a3b8;font-size:12px">No charges added. Click "Add Charge" or use Quick Add below.</td></tr>`;
+    tb.innerHTML=`<tr><td colspan="6" style="padding:12px;text-align:center;color:#94a3b8;font-size:12px">No charges added. Click "Add Charge" or use Quick Add below.</td></tr>`;
     $('iv-grand-total').textContent='₹0';
     $('iv-gst-total').textContent='';
     return;
@@ -5666,24 +5712,28 @@ function renderInvItems() {
   tb.innerHTML=invItems.map((item,i)=>{
     const gstAmt=Math.round(Number(item.amt||0)*Number(item.gst||0)/100);
     const lineTotal=Number(item.amt||0)+gstAmt;
+    const sys = item.kind==='arrears' || item.kind==='interest';
     return`<tr style="border-bottom:0.5px solid #f1f5f9">
       <td style="padding:6px 10px">
-        <input value="${item.desc||''}" placeholder="Charge description"
+        <input value="${dashEsc(item.desc||'')}" placeholder="Charge description"
           style="width:100%;border:none;background:transparent;font-size:12px;outline:none;color:#0f172a"
-          oninput="invItems[${i}].desc=this.value">
+          oninput="invItems[${i}].desc=this.value;_invDirty=true">
       </td>
       <td style="padding:6px 10px">
         <input type="number" value="${item.amt||''}" placeholder="0"
           style="width:100%;border:none;background:transparent;font-size:12px;text-align:right;outline:none;color:#0f172a"
-          oninput="invItems[${i}].amt=parseFloat(this.value)||0;updateInvTotals()">
+          oninput="invItems[${i}].amt=parseFloat(this.value)||0;_invDirty=true;updateInvTotals()">
       </td>
       <td style="padding:6px 10px">
         <input type="number" value="${item.gst||0}" placeholder="0"
           style="width:100%;border:none;background:transparent;font-size:12px;text-align:right;outline:none;color:#0f172a"
-          oninput="invItems[${i}].gst=parseFloat(this.value)||0;updateInvTotals()">
+          oninput="invItems[${i}].gst=parseFloat(this.value)||0;_invDirty=true;updateInvTotals()">
       </td>
       <td style="padding:6px 10px;text-align:right;font-weight:500;font-size:12px;color:#0f172a;white-space:nowrap">
         ₹${lineTotal.toLocaleString('en-IN')}
+      </td>
+      <td style="padding:6px 4px;text-align:center">
+        ${sys?'':`<input type="checkbox" ${item.rec===false?'':'checked'} title="Repeat in every billing period" onchange="invItems[${i}].rec=this.checked;_invDirty=true" style="width:15px;height:15px;cursor:pointer">`}
       </td>
       <td style="padding:6px 10px;text-align:center">
         <button onclick="removeInvoiceItem(${i})" style="background:none;border:none;cursor:pointer;color:#ef4444;font-size:14px">
@@ -5692,7 +5742,6 @@ function renderInvItems() {
       </td>
     </tr>`;
   }).join('');
-  // Update totals
   updateInvTotals();
 }
 
@@ -5719,56 +5768,15 @@ function renderQuickBtns() {
   const qb=$('iv-quick-btns');
   if(!qb)return;
   qb.innerHTML=DEFAULT_CHARGES.map(c=>`
-    <button type="button" onclick="addInvoiceItem('${c.desc}',0,${c.gst})"
+    <button type="button" onclick="addInvoiceItem('${c.desc}',0,${c.gst},${c.rec===false?'false':'true'})"
       style="padding:4px 10px;font-size:11px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;border-radius:6px;cursor:pointer;white-space:nowrap">
-      + ${c.desc}
+      + ${c.desc}${c.rec===false?' <span style="opacity:.6">(one-time)</span>':''}
     </button>`).join('');
 }
 
-function openInvoiceModal(idx=-1) {
-  editInvIdx=idx;
-  const inv=idx>=0?invoiceList[idx]:null;
-  populateWingSelect('iv-wing');
-  sv('iv-no', inv?.invoice_no||'INV-'+new Date().getFullYear()+'-'+String(invoiceList.length+1).padStart(3,'0'));
-  sv('iv-date', inv?.invoice_date||new Date().toISOString().split('T')[0]);
-  sv('iv-flat', inv?.flat); sv('iv-name',inv?.member_name); sv('iv-due',inv?.due_date);
-  const ivHint=$('iv-member-hint'); if(ivHint){ivHint.style.display='none';}
-  sv('iv-status',inv?.status||'unpaid'); sv('iv-mode',inv?.payment_mode||'UPI'); sv('iv-notes',inv?.notes);
-  // Load line items — use template for new invoices
-  try {
-    if (inv?.items) {
-      invItems = typeof inv.items==='string' ? JSON.parse(inv.items) : inv.items;
-    } else {
-      // Load from saved template
-      invItems = getActiveTemplateItems();
-    }
-  } catch(e) { invItems=[]; }
-  renderInvItems();
-  renderQuickBtns();
-  const _an0=$('iv-arrears-note'); if(_an0) _an0.style.display='none';
-  $('inv-modal-title').textContent=idx>=0?'Edit Invoice':'New Invoice';
-  openModal('mo-invoice');
-}
 
-async function saveInvoice() {
-  const flat=fv('iv-flat').trim(), no=fv('iv-no').trim();
-  if(!flat||!no){toast('Invoice no and flat required',false);return;}
-  if(!invItems.length){toast('Add at least one charge',false);return;}
-  const subtotal = invItems.reduce((s,it)=>s+Number(it.amt||0),0);
-  const gstTotal = invItems.reduce((s,it)=>s+Math.round(Number(it.amt||0)*Number(it.gst||0)/100),0);
-  const grand    = subtotal+gstTotal;
-  const d={
-    society_id:CS.id, invoice_no:no, flat, member_name:fv('iv-name'),
-    invoice_date:fv('iv-date')||null, due_date:fv('iv-due')||null,
-    items:JSON.stringify(invItems), subtotal, tax:gstTotal, total:grand,
-    status:fv('iv-status'), payment_mode:fv('iv-mode'), notes:fv('iv-notes')
-  };
-  try{
-    if(editInvIdx>=0) await PATCH('invoices',invoiceList[editInvIdx].id,d);
-    else await POST('invoices',d);
-    closeModal('mo-invoice'); renderInvoices(); toast('Invoice saved ✓');
-  }catch(e){toast('Error: '+e.message,false);}
-}
+
+
 
 function viewInvoice(idx) {
   const inv = invoiceList[idx];
@@ -5778,51 +5786,56 @@ function viewInvoice(idx) {
 }
 
 function previewInvoice(inv=null) {
-  // Use current modal data if no inv passed
+  const editing = editInvIdx>=0 ? invoiceList[editInvIdx] : null;
+  const per = readPeriodSel('iv-period');
   const data = inv || {
-    invoice_no: fv('iv-no'),
-    invoice_date: fv('iv-date'),
-    due_date: fv('iv-due'),
-    flat: fv('iv-flat'),
-    member_name: fv('iv-name'),
-    status: fv('iv-status'),
-    notes: fv('iv-notes'),
-    items: invItems
+    invoice_no: fv('iv-no'), invoice_date: fv('iv-date'), due_date: fv('iv-due'),
+    flat: fv('iv-flat'), member_name: fv('iv-name'), notes: fv('iv-notes'), items: invItems,
+    period_label: per ? per.label : '',
+    payments: editing ? invPayments(editing) : [], status: editing ? editing.status : 'unpaid',
+    payment_mode: editing?.payment_mode, paid_date: editing?.paid_date
   };
-  // Store for sharing
   _currentPreviewInv = data;
-  let items = [];
-  try { items = typeof data.items==='string'?JSON.parse(data.items):data.items||[]; } catch(e){ items=invItems; }
+  const items = parseItems(data);
   const subtotal = items.reduce((s,it)=>s+Number(it.amt||0),0);
   const gstTotal = items.reduce((s,it)=>s+Math.round(Number(it.amt||0)*Number(it.gst||0)/100),0);
   const grand    = subtotal+gstTotal;
-  const statusColor={paid:'#16a34a',unpaid:'#991b1b',partial:'#92400e'}[data.status]||'#64748b';
+  const pays = invPayments(data);
+  const tmp  = {total:grand, payments:pays, status:data.status};
+  const paid = invPaid(tmp), bal = invBalance(tmp), eff = invEff(tmp);
+  const legacyPaid = !pays.length && data.status==='paid';
+  const statusColor={paid:'#16a34a',unpaid:'#991b1b',partial:'#92400e'}[eff]||'#64748b';
+  const lastPay = pays[pays.length-1];
+  const paidOn = eff==='paid' ? (lastPay?.date || data.paid_date) : '';
+  const regNo = CS?.registration_no || CS?.reg_no;
   $('inv-preview-body').innerHTML=`
     <div style="font-family:Arial,sans-serif;font-size:13px" id="inv-print-area">
       <div style="background:#1a3c6e;color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:flex-start">
         <div>
-          <div style="font-size:18px;font-weight:700;margin-bottom:4px">🏢 ${CS?.name||'Society'}</div>
-          <div style="font-size:11px;opacity:0.8">${CS?.address||''}</div>
-          <div style="font-size:11px;opacity:0.7">${[CS?.city,CS?.state,CS?.pincode].filter(Boolean).join(', ')}</div>
-          ${CS?.reg_no?`<div style="font-size:11px;opacity:0.7">Reg No: ${CS.reg_no}</div>`:''}
+          <div style="font-size:18px;font-weight:700;margin-bottom:4px">🏢 ${dashEsc(CS?.name||'Society')}</div>
+          <div style="font-size:11px;opacity:0.8">${dashEsc(CS?.address||'')}</div>
+          <div style="font-size:11px;opacity:0.7">${dashEsc([CS?.city,CS?.state,CS?.pincode].filter(Boolean).join(', '))}</div>
+          ${regNo?`<div style="font-size:11px;opacity:0.7">Reg No: ${dashEsc(regNo)}</div>`:''}
         </div>
         <div style="text-align:right">
           <div style="font-size:22px;font-weight:700;letter-spacing:1px">INVOICE</div>
-          <div style="font-size:13px;opacity:0.9">${data.invoice_no||''}</div>
-          <div style="font-size:11px;opacity:0.8">Date: ${data.invoice_date||''}</div>
-          <div style="font-size:11px;opacity:0.8">Due: ${data.due_date||''}</div>
+          <div style="font-size:13px;opacity:0.9">${dashEsc(data.invoice_no||'')}</div>
+          ${data.period_label?`<div style="font-size:11px;opacity:0.9;font-weight:600">Period: ${dashEsc(data.period_label)}</div>`:''}
+          <div style="font-size:11px;opacity:0.8">Date: ${fmtDMY(data.invoice_date)}</div>
+          <div style="font-size:11px;opacity:0.8">Due: ${fmtDMY(data.due_date)}</div>
         </div>
       </div>
       <div style="padding:14px 24px;display:grid;grid-template-columns:1fr 1fr;gap:16px;border-bottom:1px solid #e2e8f0">
         <div>
           <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px">Bill To</div>
-          <div style="font-weight:700;font-size:14px">${data.member_name||''}</div>
-          <div style="color:#475569;font-size:12px">Flat: ${data.flat||''}</div>
-          <div style="color:#475569;font-size:12px">${CS?.name||''}</div>
+          <div style="font-weight:700;font-size:14px">${dashEsc(data.member_name||'')}</div>
+          <div style="color:#475569;font-size:12px">Flat: ${dashEsc(data.flat||'')}</div>
+          <div style="color:#475569;font-size:12px">${dashEsc(CS?.name||'')}</div>
         </div>
         <div style="text-align:right">
           <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px">Status</div>
-          <div style="display:inline-block;background:${statusColor}20;color:${statusColor};border:1px solid ${statusColor}40;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700">${(data.status||'unpaid').toUpperCase()}</div>
+          <div style="display:inline-block;background:${statusColor}20;color:${statusColor};border:1px solid ${statusColor}40;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700">${eff==='paid'?'PAID':eff.toUpperCase()}</div>
+          ${paidOn?`<div style="font-size:11px;color:#16a34a;margin-top:5px">Paid on ${fmtDMY(paidOn)}</div>`:''}
         </div>
       </div>
       <div style="padding:0 24px">
@@ -5841,7 +5854,7 @@ function previewInvoice(inv=null) {
               const g=Math.round(Number(it.amt||0)*Number(it.gst||0)/100);
               const t=Number(it.amt||0)+g;
               return`<tr style="border-bottom:0.5px solid #f1f5f9">
-                <td style="padding:8px 0">${it.desc||''}</td>
+                <td style="padding:8px 0">${dashEsc(it.desc||'')}</td>
                 <td style="padding:8px 0;text-align:right">₹${Number(it.amt||0).toLocaleString('en-IN')}</td>
                 <td style="padding:8px 0;text-align:right;color:#64748b">${it.gst||0}%</td>
                 <td style="padding:8px 0;text-align:right;color:#64748b">₹${g.toLocaleString('en-IN')}</td>
@@ -5860,16 +5873,23 @@ function previewInvoice(inv=null) {
               <td style="padding:10px 0;text-align:right;font-weight:700;font-size:16px;color:#1a3c6e">₹${grand.toLocaleString('en-IN')}</td>
             </tr>
             <tr>
-              <td colspan="5" style="padding:8px 0;font-style:italic;color:#16a34a;font-size:12px;font-weight:600">
-                Rupees ${numberToWords(grand)} Only
-              </td>
+              <td colspan="5" style="padding:8px 0;font-style:italic;color:#16a34a;font-size:12px;font-weight:600">Rupees ${numberToWords(grand)} Only</td>
             </tr>
+            ${paid>0?`<tr><td colspan="4" style="padding:5px 0;color:#16a34a;font-weight:600">Amount Paid</td><td style="padding:5px 0;text-align:right;color:#16a34a;font-weight:600">₹${paid.toLocaleString('en-IN')}</td></tr>
+            <tr><td colspan="4" style="padding:5px 0;font-weight:700">Balance Due</td><td style="padding:5px 0;text-align:right;font-weight:700;color:${bal>0?'#991b1b':'#16a34a'}">₹${bal.toLocaleString('en-IN')}</td></tr>`:''}
           </tfoot>
         </table>
       </div>
+      ${pays.length?`<div style="padding:12px 24px;border-top:1px solid #e2e8f0">
+        <div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Payment Details</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead><tr style="border-bottom:1px solid #e2e8f0"><th style="padding:5px 0;text-align:left;color:#64748b">Date</th><th style="padding:5px 0;text-align:left;color:#64748b">Mode / Details</th><th style="padding:5px 0;text-align:right;color:#64748b">Amount</th></tr></thead>
+          <tbody>${pays.map(p=>`<tr style="border-bottom:0.5px solid #f1f5f9"><td style="padding:6px 0;white-space:nowrap">${fmtDMY(p.date)}</td><td style="padding:6px 8px 6px 0">${dashEsc(payDetailText(p))}</td><td style="padding:6px 0;text-align:right;font-weight:600">₹${Number(p.amount||0).toLocaleString('en-IN')}</td></tr>`).join('')}</tbody>
+        </table></div>`
+        : (legacyPaid ? `<div style="padding:10px 24px;border-top:1px solid #e2e8f0;font-size:12px;color:#16a34a">Paid${data.payment_mode?' by '+dashEsc(data.payment_mode):''}${data.paid_date?' on '+fmtDMY(data.paid_date):''}</div>` : '')}
       ${data.notes?`<div style="padding:10px 24px;border-top:1px solid #e2e8f0;background:#fafafa">
         <div style="font-size:11px;color:#94a3b8;margin-bottom:3px">Notes</div>
-        <div style="font-size:12px;color:#475569">${data.notes}</div>
+        <div style="font-size:12px;color:#475569">${dashEsc(data.notes)}</div>
       </div>`:''}
       <div style="padding:10px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:10px;color:#94a3b8">
         <span>Generated by SocietyOS</span>
@@ -5891,8 +5911,9 @@ function printInvoice() {
 }
 
 function exportInvoicesCSV() {
-  const rows=[['Invoice No','Flat','Member','Date','Due Date','Subtotal','GST','Total','Status']];
-  invoiceList.forEach(i=>rows.push([i.invoice_no,i.flat,i.member_name,i.invoice_date,i.due_date,i.subtotal,i.tax,i.total,i.status]));
+  const rows=[['Invoice No','Billing Period','Flat','Member','Date','Due Date','Subtotal','GST','Total','Amount Paid','Balance','Status','Payment Details']];
+  invoiceList.forEach(i=>rows.push([i.invoice_no,i.period_label||'',i.flat,i.member_name,i.invoice_date,i.due_date,i.subtotal,i.tax,i.total,invPaid(i),invBalance(i),invEff(i),
+    invPayments(i).map(p=>`${fmtDMY(p.date)} ₹${p.amount} ${payDetailText(p)}`).join(' | ')]));
   downloadCSV(rows,`invoices_${CS?.name}_${new Date().toISOString().split('T')[0]}.csv`);
 }
 
@@ -6371,44 +6392,11 @@ async function deleteRecord(table, id, refreshFn) {
 // ═══════════════════════════════════════════════
 let invTemplate = []; // saved template items
 
-async function loadInvoiceTemplate() {
-  try {
-    const res = await GET('app_settings', `?id=eq.inv_template_${CS.id}`);
-    if (res.length && res[0].value) {
-      invTemplate = JSON.parse(res[0].value);
-    } else {
-      // Default template with common charges
-      invTemplate = [
-        {desc:'Maintenance Charges',        amt:0, gst:0,  active:true},
-        {desc:'Municipal Charges Collection',amt:0, gst:0,  active:true},
-        {desc:'Compound Maintenance Charges',amt:0, gst:0,  active:true},
-        {desc:'Pest Control Charges',        amt:0, gst:18, active:true},
-        {desc:'Sinking Fund',                amt:0, gst:0,  active:true},
-        {desc:'NOC / Parking Charges',       amt:0, gst:0,  active:false},
-        {desc:'Repair & Maintenance Fund',   amt:0, gst:0,  active:true},
-        {desc:'Cultural Society Charges',    amt:0, gst:0,  active:false},
-      ];
-    }
-    try {
-      const r = await GET('app_settings', `?id=eq.inv_interest_${CS.id}`);
-      const v = r.length ? parseFloat(r[0].value) : NaN;
-      invInterestRate = isNaN(v) ? 12 : v;
-    } catch(e2) { invInterestRate = 12; }
-  } catch(e) { invTemplate = []; }
-}
 
-function getActiveTemplateItems() {
-  return invTemplate
-    .filter(t => t.active)
-    .map(t => ({desc: t.desc, amt: t.amt||0, gst: t.gst||0}));
-}
 
-async function openTemplateModal() {
-  if (!invTemplate.length) await loadInvoiceTemplate();
-  renderTemplateItems();
-  sv('tmpl-interest', invInterestRate);
-  openModal('mo-inv-template');
-}
+
+
+
 
 function addTemplateItem() {
   invTemplate.push({desc:'', amt:0, gst:0, active:true});
@@ -6447,50 +6435,25 @@ function renderTemplateItems() {
   </tr>`).join('');
 }
 
-async function saveInvoiceTemplate() {
-  try {
-    const val = JSON.stringify(invTemplate);
-    const key = `inv_template_${CS.id}`;
-    const existing = await GET('app_settings', `?id=eq.${key}`);
-    if (existing.length) {
-      await PATCH('app_settings', existing[0].id, {value: val});
-    } else {
-      await POST('app_settings', {id: key, value: val});
-    }
-    let ir = parseFloat(fv('tmpl-interest'));
-    if (isNaN(ir) || ir < 0) ir = 12;
-    invInterestRate = ir;
-    const ikey = `inv_interest_${CS.id}`;
-    const iex = await GET('app_settings', `?id=eq.${ikey}`);
-    if (iex.length) await PATCH('app_settings', iex[0].id, {value: String(ir)});
-    else await POST('app_settings', {id: ikey, value: String(ir)});
-    closeModal('mo-inv-template');
-    toast('Template saved ✓ — will auto-load for new invoices');
-  } catch(e) { toast('Error: '+e.message, false); }
-}
+
 
 // ── BULK INVOICE GENERATION ──
 let bulkItems = [];
 
 async function generateBulkInvoices() {
   if (!invTemplate.length) await loadInvoiceTemplate();
-  if (!members.length) {
-    const m = await GET('members', `?society_id=eq.${CS.id}&order=wing,flat`);
-    members = m;
-  }
-  const activeMembers = members.filter(m=>m.status!=='inactive');
-  $('bulk-count').textContent = activeMembers.length;
-  // Set defaults
-  const today = new Date();
-  sv('bulk-date', today.toISOString().split('T')[0]);
-  const due = new Date(today); due.setDate(15);
-  sv('bulk-due', due.toISOString().split('T')[0]);
-  const month = today.toLocaleString('en-IN',{month:'long',year:'numeric'});
-  sv('bulk-period', month);
-  sv('bulk-start-no', 'INV-'+today.getFullYear()+'-'+String(invoiceList.length+1).padStart(3,'0'));
+  if (!members.length) members = await GET('members', `?society_id=eq.${CS.id}&order=wing,flat`);
+  const per = currentPeriod();
+  $('bulk-period').innerHTML = periodOptionsHTML(per ? per.from : '', false);
+  const today = billToday();
+  sv('bulk-date', today);
+  sv('bulk-due', addDaysISO(today, Number(invBilling.due_days)||0));
+  sv('bulk-start-no', 'INV-'+new Date().getFullYear()+'-'+String(invoiceList.length+1).padStart(3,'0'));
   sv('bulk-notes', 'Please pay before the due date to avoid late fees.');
-  // Show template preview with editable amounts
-  bulkItems = getActiveTemplateItems();
+  sv('bulk-source', invoiceList.length ? 'last' : 'template');
+  bulkItems = invTemplate.filter(t=>t.active).map(t=>({desc:t.desc, amt:t.amt||0, gst:t.gst||0}));
+  const bn = $('bulk-basis-note');
+  if (bn) bn.textContent = invBilling.basis==='month' ? 'amounts are per month and are multiplied by the months in the period' : 'amounts are for the whole billing period';
   const preview = $('bulk-tmpl-preview');
   if (preview) {
     preview.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px">
@@ -6500,70 +6463,71 @@ async function generateBulkInvoices() {
         <th style="padding:7px 10px;text-align:right;color:#64748b">GST %</th>
       </tr></thead>
       <tbody>${bulkItems.map((t,i)=>`<tr style="border-bottom:0.5px solid #f1f5f9">
-        <td style="padding:6px 10px;font-size:12px">${t.desc}</td>
-        <td style="padding:6px 10px">
-          <input type="number" value="${t.amt||0}"
-            style="width:100%;border:1px solid #e2e8f0;border-radius:5px;padding:3px 6px;font-size:12px;text-align:right"
-            oninput="bulkItems[${i}].amt=parseFloat(this.value)||0">
-        </td>
-        <td style="padding:6px 10px">
-          <input type="number" value="${t.gst||0}"
-            style="width:80px;border:1px solid #e2e8f0;border-radius:5px;padding:3px 6px;font-size:12px;text-align:right"
-            oninput="bulkItems[${i}].gst=parseFloat(this.value)||0">
-        </td>
-      </tr>`).join('')}</tbody>
-    </table>`;
+        <td style="padding:6px 10px;font-size:12px">${dashEsc(t.desc)}</td>
+        <td style="padding:6px 10px"><input type="number" value="${t.amt||0}" style="width:100%;border:1px solid #e2e8f0;border-radius:5px;padding:3px 6px;font-size:12px;text-align:right" oninput="bulkItems[${i}].amt=parseFloat(this.value)||0"></td>
+        <td style="padding:6px 10px"><input type="number" value="${t.gst||0}" style="width:80px;border:1px solid #e2e8f0;border-radius:5px;padding:3px 6px;font-size:12px;text-align:right" oninput="bulkItems[${i}].gst=parseFloat(this.value)||0"></td>
+      </tr>`).join('')}</tbody></table>`;
   }
-  const _bi=$('bulk-int-rate'); if(_bi) _bi.textContent=invInterestRate;
+  const bi = $('bulk-int-rate'); if (bi) bi.textContent = invInterestRate;
+  bulkPeriodChanged();
   openModal('mo-bulk-inv');
 }
+function bulkBilledSet(p) {
+  return new Set(invoiceList.filter(i=>i.period_from===p.from && i.period_to===p.to && !String(i.invoice_no||'').startsWith('ARR')).map(i=>String(i.flat||'').toLowerCase()));
+}
+function bulkPeriodChanged() {
+  const p = readPeriodSel('bulk-period'), box = $('bulk-summary');
+  if (!p || !box) return;
+  const active = members.filter(m=>m.status!=='inactive');
+  const billed = bulkBilledSet(p);
+  const todo = active.filter(m=>!billed.has(String(m.flat||'').toLowerCase())).length;
+  box.innerHTML = `<i class="ti ti-calendar-event" style="margin-right:6px"></i><strong>${(BILL_FREQ[invBilling.freq]||BILL_FREQ.monthly).l}</strong> billing · <strong>${dashEsc(p.label)}</strong> (${p.months} month${p.months>1?'s':''}). ` +
+    `<strong>${todo}</strong> invoice${todo!==1?'s':''} will be created` + (active.length-todo>0 ? `; <strong>${active.length-todo}</strong> flat${active.length-todo!==1?'s':''} already billed for this period will be skipped` : '') + '.';
+}
+
 
 async function confirmBulkGenerate() {
-  const period  = fv('bulk-period').trim();
-  const date    = fv('bulk-date');
-  const due     = fv('bulk-due');
-  const startNo = fv('bulk-start-no').trim();
-  const notes   = fv('bulk-notes');
-  const withArrears = $('bulk-arrears')?.checked;
-  if (!period||!date||!startNo) { toast('Period, date and starting invoice no required', false); return; }
-  if (!bulkItems.length) { toast('No charge heads in template. Please set up template first.', false); return; }
-  const activeMembers = members.filter(m=>m.status!=='inactive');
-  if (!activeMembers.length) { toast('No active members found', false); return; }
-  if (!confirm(`Generate ${activeMembers.length} invoices for ${period}?\n\nThis will create one invoice per member.` + (withArrears ? `\nOutstanding arrears + interest @ ${invInterestRate}% p.a. will be added.` : ''))) return;
+  const p = readPeriodSel('bulk-period');
+  const date = fv('bulk-date'), due = fv('bulk-due'), startNo = fv('bulk-start-no').trim(), notes = fv('bulk-notes');
+  const withArrears = $('bulk-arrears')?.checked, source = fv('bulk-source');
+  if (!p || !date || !startNo) { toast('Billing period, invoice date and starting invoice no are required', false); return; }
+  const active = members.filter(m=>m.status!=='inactive');
+  if (!active.length) { toast('No active members found', false); return; }
+  const billed = bulkBilledSet(p);
+  const todo = active.filter(m=>!billed.has(String(m.flat||'').toLowerCase()));
+  if (!todo.length) { toast('All flats are already billed for '+p.label, true); return; }
+  if (!bulkItems.length && source==='template') { toast('No charge heads in the template. Please set up the template first.', false); return; }
+  if (!confirm(`Generate ${todo.length} invoice(s) for ${p.label}?` + (active.length-todo.length ? `\n(${active.length-todo.length} flat(s) already billed will be skipped.)` : '') +
+      (withArrears ? `\n\nOutstanding arrears + interest @ ${invInterestRate}% p.a. will be added.` : ''))) return;
 
   const noPrefix = startNo.replace(/\d+$/, '');
-  const noStart  = parseInt(startNo.match(/\d+$/)?.[0]||'1');
-  let created = 0, errors = 0;
-  toast(`Generating ${activeMembers.length} invoices…`);
-
-  for (let i=0; i<activeMembers.length; i++) {
-    const m = activeMembers[i];
-    const invNo = noPrefix + String(noStart+i).padStart(3,'0');
-    const items = bulkItems.map(x=>({...x}));
+  let n = parseInt(startNo.match(/\d+$/)?.[0]||'1');
+  let created = 0, errors = 0, firstErr = null;
+  toast(`Generating ${todo.length} invoices…`);
+  for (const m of todo) {
+    let items = null;
+    if (source==='last') { const r = itemsFromLastInvoice(m.flat, p.months); if (r) items = r.items; }
+    if (!items) items = bulkItems.map(x=>({desc:x.desc, amt:scaleTemplateAmt(x.amt, p.months), gst:x.gst||0, rec:true}));
     if (withArrears) buildArrearsItems(m.flat, date, null).forEach(x=>items.push(x));
     const subtotal = items.reduce((s,it)=>s+Number(it.amt||0),0);
     const gstTotal = items.reduce((s,it)=>s+Math.round(Number(it.amt||0)*Number(it.gst||0)/100),0);
     try {
       await POST('invoices', {
-        society_id:   CS.id,
-        invoice_no:   invNo,
-        flat:         m.flat,
-        member_name:  m.name,
-        invoice_date: date,
-        due_date:     due||null,
-        items:        JSON.stringify(items),
-        subtotal,
-        tax:          gstTotal,
-        total:        subtotal+gstTotal,
-        status:       'unpaid',
-        notes:        notes
+        society_id:CS.id, invoice_no: noPrefix + String(n).padStart(3,'0'), flat:m.flat, member_name:m.name,
+        invoice_date:date, due_date:due||null, items:JSON.stringify(items), subtotal, tax:gstTotal, total:subtotal+gstTotal,
+        status:'unpaid', payments:[], amount_paid:0, notes,
+        period_label:p.label, period_from:p.from, period_to:p.to, period_months:p.months
       });
-      created++;
-    } catch(e) { errors++; }
+      created++; n++;
+    } catch(e) {
+      errors++; if (!firstErr) firstErr = e;
+      if (String(e.message).includes('PGRST204')) break;
+    }
   }
   closeModal('mo-bulk-inv');
-  renderInvoices();
-  toast(`✓ ${created} invoices generated${errors>0?' ('+errors+' failed)':''}!`);
+  await renderInvoices();
+  if (firstErr && !created) toast('Error: '+invErrMsg(firstErr), false);
+  else toast(`✓ ${created} invoice${created!==1?'s':''} generated for ${p.label}${errors?' ('+errors+' failed)':''}`);
 }
 
 // Template auto-loads via openInvoiceModal — no override needed
@@ -6575,35 +6539,39 @@ let _currentShareInv = null; // invoice index
 let _currentPreviewInv = null; // full invoice data for sharing
 
 function getInvoiceSummaryText(inv) {
-  let items = [];
-  try { items = typeof inv.items==='string' ? JSON.parse(inv.items) : inv.items||[]; } catch(e){}
+  const items = parseItems(inv);
   const subtotal = items.reduce((s,it)=>s+Number(it.amt||0),0);
   const gstTotal = items.reduce((s,it)=>s+Math.round(Number(it.amt||0)*Number(it.gst||0)/100),0);
   const grand    = subtotal+gstTotal;
+  const pays = invPayments(inv);
+  const tmp  = {total:grand, payments:pays, status:inv.status};
+  const paid = invPaid(tmp), bal = invBalance(tmp);
 
-  let itemLines = items.map(it => {
+  const itemLines = items.map(it => {
     const g = Math.round(Number(it.amt||0)*Number(it.gst||0)/100);
     const t = Number(it.amt||0)+g;
     return `  • ${it.desc}: ₹${Number(it.amt||0).toLocaleString('en-IN')}${g>0?' + GST ₹'+g.toLocaleString('en-IN'):''}  = ₹${t.toLocaleString('en-IN')}`;
   }).join('\n');
+  const payLines = pays.map(p=>`  • ${fmtDMY(p.date)} — ₹${Number(p.amount||0).toLocaleString('en-IN')} (${payDetailText(p)})`).join('\n');
+  const line = '━━━━━━━━━━━━━━━━━━━━━━━';
 
   return {
-    text: `*INVOICE — ${CS?.name||'Society'}*\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    text: `*INVOICE — ${CS?.name||'Society'}*\n` + line + `\n` +
       `Invoice No : ${inv.invoice_no||'—'}\n` +
+      (inv.period_label ? `Period     : ${inv.period_label}\n` : '') +
       `Date       : ${inv.invoice_date||'—'}\n` +
-      `Due Date   : ${inv.due_date||'—'}\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `Due Date   : ${inv.due_date||'—'}\n` + line + `\n` +
       `Dear ${inv.member_name||'Member'},\n` +
       `Flat: ${inv.flat||'—'}\n\n` +
-      `*Charge Details:*\n${itemLines}\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `*Charge Details:*\n${itemLines}\n` + line + `\n` +
       `*Total Amount: ₹${grand.toLocaleString('en-IN')}*\n` +
       `(${numberToWords(grand)} Only)\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `${inv.notes||'Please pay before the due date.'}\n\n` +
+      (paid>0 ? `\n*Payments received:*\n${payLines||`  • Paid ₹${paid.toLocaleString('en-IN')}`}\n` : '') +
+      (paid>0 ? (bal>0 ? `*Balance due: ₹${bal.toLocaleString('en-IN')}*\n` : `✅ *Paid in full — thank you!*\n`) : '') +
+      line + `\n` +
+      `${bal>0 ? (inv.notes||'Please pay before the due date.') : 'Thank you for your payment.'}\n\n` +
       `_Generated by SocietyOS_`,
-    grand, items, subtotal, gstTotal
+    grand, items, subtotal, gstTotal, paid, bal
   };
 }
 
@@ -6711,37 +6679,34 @@ async function openCarryForwardModal() {
 async function previewCarryForward() {
   const fy = $('cf-from-fy')?.value;
   if (!fy) return;
-  const date = fv('cf-date') || new Date().toISOString().split('T')[0];
+  const date = fv('cf-date') || billToday();
   const carried = getCarriedIds();
   const outstanding = invoiceList.filter(i =>
-    getIndianFY(i.invoice_date) === fy &&
-    (i.status === 'unpaid' || i.status === 'partial') &&
-    !carried.has(i.id)
-  );
+    getIndianFY(i.invoice_date) === fy && invEff(i) !== 'paid' && invBalance(i) > 0 && !carried.has(i.id));
   const preview = $('cf-preview'), summary = $('cf-summary');
   if (!outstanding.length) {
     preview.innerHTML = '<div class="empty" style="padding:20px">No outstanding invoices for FY '+fy+'</div>';
     summary.style.display = 'none';
     return;
   }
-  const principal = outstanding.reduce((s,i)=>s+Number(i.total||0),0);
+  const principal = outstanding.reduce((s,i)=>s+invBalance(i),0);
   const interest  = outstanding.reduce((s,i)=>s+calcArrearsInterest(i, date, invInterestRate),0);
   const flats = new Set(outstanding.map(i=>(i.flat||'').toLowerCase())).size;
   summary.style.display = 'block';
-  summary.innerHTML = `⚠️ <strong>${outstanding.length} outstanding invoice(s)</strong> for <strong>${flats} flat(s)</strong>: arrears <strong>₹${principal.toLocaleString('en-IN')}</strong> + interest @ ${invInterestRate}% p.a. <strong>₹${interest.toLocaleString('en-IN')}</strong> (up to ${fmtDMY(date)}). One arrear invoice will be created per flat.`;
+  summary.innerHTML = `⚠️ <strong>${outstanding.length} outstanding invoice(s)</strong> for <strong>${flats} flat(s)</strong>: balance <strong>₹${principal.toLocaleString('en-IN')}</strong> + interest @ ${invInterestRate}% p.a. <strong>₹${interest.toLocaleString('en-IN')}</strong> (up to ${fmtDMY(date)}). One arrear invoice will be created per flat.`;
   preview.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px">
     <thead><tr style="background:#f8fafc">
       <th style="padding:8px 10px;text-align:left">Invoice No</th>
       <th style="padding:8px 10px;text-align:left">Flat</th>
       <th style="padding:8px 10px;text-align:left">Member</th>
-      <th style="padding:8px 10px;text-align:right">Amount (₹)</th>
+      <th style="padding:8px 10px;text-align:right">Balance (₹)</th>
       <th style="padding:8px 10px;text-align:right">Interest (₹)</th>
     </tr></thead>
     <tbody>${outstanding.map(i=>`<tr style="border-bottom:0.5px solid #f1f5f9">
-      <td style="padding:7px 10px;font-size:11px">${i.invoice_no||'—'}</td>
-      <td style="padding:7px 10px;font-weight:600">${i.flat||'—'}</td>
-      <td style="padding:7px 10px;font-size:11px">${i.member_name||'—'}</td>
-      <td style="padding:7px 10px;text-align:right;font-weight:600;color:#991b1b">₹${Number(i.total||0).toLocaleString('en-IN')}</td>
+      <td style="padding:7px 10px;font-size:11px">${dashEsc(i.invoice_no||'—')}</td>
+      <td style="padding:7px 10px;font-weight:600">${dashEsc(i.flat||'—')}</td>
+      <td style="padding:7px 10px;font-size:11px">${dashEsc(i.member_name||'—')}</td>
+      <td style="padding:7px 10px;text-align:right;font-weight:600;color:#991b1b">₹${invBalance(i).toLocaleString('en-IN')}</td>
       <td style="padding:7px 10px;text-align:right;color:#92400e">₹${calcArrearsInterest(i, date, invInterestRate).toLocaleString('en-IN')}</td>
     </tr>`).join('')}</tbody>
   </table>`;
@@ -6754,18 +6719,14 @@ async function confirmCarryForward() {
   if (!fy || !date) { toast('Please select FY and date', false); return; }
   const carried = getCarriedIds();
   const outstanding = invoiceList.filter(i =>
-    getIndianFY(i.invoice_date) === fy &&
-    (i.status === 'unpaid' || i.status === 'partial') &&
-    !carried.has(i.id)
-  );
+    getIndianFY(i.invoice_date) === fy && invEff(i) !== 'paid' && invBalance(i) > 0 && !carried.has(i.id));
   if (!outstanding.length) { toast('No outstanding invoices found', false); return; }
   const flats = [];
   outstanding.forEach(i => { if (!flats.find(f=>f.toLowerCase()===(i.flat||'').toLowerCase())) flats.push(i.flat||''); });
-  if (!confirm(`Generate ${flats.length} arrear invoice(s) from FY ${fy}?\n\nArrears + interest @ ${invInterestRate}% p.a. will be added, one invoice per flat.`)) return;
-
+  if (!confirm(`Generate ${flats.length} arrear invoice(s) from FY ${fy}?\n\nOutstanding balance + interest @ ${invInterestRate}% p.a. will be added, one invoice per flat.`)) return;
   const newFY = getIndianFY(date);
   const startNo = invoiceList.length + 1;
-  let created = 0;
+  let created = 0, firstErr = null;
   for (let k=0; k<flats.length; k++) {
     const flat = flats[k];
     const items = buildArrearsItems(flat, date, null, fy);
@@ -6774,25 +6735,18 @@ async function confirmCarryForward() {
     const first = outstanding.find(i=>(i.flat||'').toLowerCase()===flat.toLowerCase());
     try {
       await POST('invoices', {
-        society_id:   CS.id,
-        invoice_no:   `ARR-${newFY}-${String(startNo+k).padStart(3,'0')}`,
-        flat:         flat,
-        member_name:  first?.member_name || '',
-        invoice_date: date,
-        due_date:     due||null,
-        items:        JSON.stringify(items),
-        subtotal:     total,
-        tax:          0,
-        total:        total,
-        status:       'unpaid',
-        notes:        `Arrears carried forward from FY ${fy} with interest @ ${invInterestRate}% p.a. up to ${fmtDMY(date)}.`
+        society_id:CS.id, invoice_no:`ARR-${newFY}-${String(startNo+k).padStart(3,'0')}`, flat, member_name:first?.member_name||'',
+        invoice_date:date, due_date:due||null, items:JSON.stringify(items), subtotal:total, tax:0, total,
+        status:'unpaid', payments:[], amount_paid:0,
+        notes:`Arrears carried forward from FY ${fy} with interest @ ${invInterestRate}% p.a. up to ${fmtDMY(date)}.`
       });
       created++;
-    } catch(e) { console.error('CF error:', e); }
+    } catch(e) { if (!firstErr) firstErr = e; if (String(e.message).includes('PGRST204')) break; }
   }
   closeModal('mo-carry-forward');
   await renderInvoices();
-  toast(`✓ ${created} arrear invoice(s) generated for FY ${newFY}!`);
+  if (firstErr && !created) toast('Error: '+invErrMsg(firstErr), false);
+  else toast(`✓ ${created} arrear invoice(s) generated for FY ${newFY}!`);
 }
 
 // ═══════════════════════════════════════════════
@@ -7130,40 +7084,12 @@ function getCarriedIds(skipInvId=null) {
   return s;
 }
 
-function invStatus(inv, carried) {
-  carried = carried || getCarriedIds();
-  if ((inv.status==='unpaid' || inv.status==='partial') && carried.has(inv.id)) return 'carried';
-  return inv.status || 'unpaid';
-}
 
-function calcArrearsInterest(inv, asOfDate, rate) {
-  const from = inv.due_date || inv.invoice_date;
-  if (!from || !rate) return 0;
-  const days = Math.max(0, Math.floor((new Date(asOfDate) - new Date(from)) / 86400000));
-  return Math.round(Number(inv.total||0) * rate / 100 * days / 365);
-}
+
+
 
 // Builds the "Arrears b/f" and "Interest" line items for one flat
-function buildArrearsItems(flat, asOfDate, skipInvId=null, onlyFY=null) {
-  if (!flat || !asOfDate) return [];
-  const carried = getCarriedIds(skipInvId);
-  const f = String(flat).toLowerCase();
-  const pend = invoiceList.filter(i =>
-    i.id !== skipInvId &&
-    (i.flat||'').toLowerCase() === f &&
-    (i.status==='unpaid' || i.status==='partial') &&
-    !carried.has(i.id) &&
-    i.invoice_date && i.invoice_date < asOfDate &&
-    (!onlyFY || getIndianFY(i.invoice_date) === onlyFY)
-  );
-  if (!pend.length) return [];
-  const principal = pend.reduce((s,i)=>s+Number(i.total||0),0);
-  const interest  = pend.reduce((s,i)=>s+calcArrearsInterest(i, asOfDate, invInterestRate),0);
-  const nums = pend.map(i=>i.invoice_no).filter(Boolean).join(', ');
-  const items = [{desc:`Arrears b/f (${nums})`, amt:principal, gst:0, kind:'arrears', ref_ids:pend.map(i=>i.id)}];
-  if (interest > 0) items.push({desc:`Interest on Arrears @ ${invInterestRate}% p.a. (up to ${fmtDMY(asOfDate)})`, amt:interest, gst:0, kind:'interest'});
-  return items;
-}
+
 
 function refreshInvArrears(flatOverride) {
   const flat = (typeof flatOverride==='string' && flatOverride) ? flatOverride : fv('iv-flat').trim();
@@ -7613,6 +7539,361 @@ function statPrint() {
   </body></html>`);
   w.document.close();
   setTimeout(()=>w.print(), 500);
+}
+
+
+// ═══════════════════════════════════════════════
+// BILLING FREQUENCY, PERIODS, RECURRING CHARGES & PAYMENTS
+// ═══════════════════════════════════════════════
+const BILL_FREQ = {monthly:{m:1,l:'Monthly'}, quarterly:{m:3,l:'Quarterly'}, half:{m:6,l:'Half-yearly'}, yearly:{m:12,l:'Yearly'}};
+const MON_S = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MON_L = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+let invBilling = {freq:'monthly', basis:'month', due_days:15};
+let _invDirty = false, _invLoadedFlat = '', payInvIdx = -1;
+
+function billToday() { return new Date().toISOString().split('T')[0]; }
+function addDaysISO(iso, n) { const d = new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().split('T')[0]; }
+function fyStartYearOf(iso) { const a = String(iso).split('-').map(Number); return a[1]>=4 ? a[0] : a[0]-1; }
+
+function periodsForFY(sy, freq) {
+  const n = (BILL_FREQ[freq]||BILL_FREQ.monthly).m, out = [];
+  for (let k=0; k<12; k+=n) {
+    const s=3+k, e=3+k+n-1;
+    const y1=sy+Math.floor(s/12), m1=s%12, y2=sy+Math.floor(e/12), m2=e%12;
+    const from=`${y1}-${String(m1+1).padStart(2,'0')}-01`;
+    const last=new Date(Date.UTC(y2,m2+1,0)).getUTCDate();
+    const to=`${y2}-${String(m2+1).padStart(2,'0')}-${String(last).padStart(2,'0')}`;
+    const label = n===1 ? `${MON_L[m1]} ${y1}` : n===12 ? `FY ${sy}-${String(sy+1).slice(2)}`
+                : (y1===y2 ? `${MON_S[m1]}–${MON_S[m2]} ${y2}` : `${MON_S[m1]} ${y1}–${MON_S[m2]} ${y2}`);
+    out.push({label, from, to, months:n});
+  }
+  return out;
+}
+function currentPeriod(freq=invBilling.freq) {
+  const t = billToday();
+  return periodsForFY(fyStartYearOf(t), freq).find(p => t>=p.from && t<=p.to);
+}
+function periodOptionsHTML(selFrom, allowNone) {
+  const sy = fyStartYearOf(billToday());
+  let html = allowNone ? '<option value="">— No period —</option>' : '';
+  [sy, sy-1, sy+1].forEach(y => {
+    html += `<optgroup label="FY ${y}-${String(y+1).slice(2)}">` +
+      periodsForFY(y, invBilling.freq).map(p =>
+        `<option value="${p.from}|${p.to}|${p.months}" data-label="${p.label}" ${p.from===selFrom?'selected':''}>${p.label}</option>`).join('') + '</optgroup>';
+  });
+  return html;
+}
+function readPeriodSel(id) {
+  const el = $(id); if (!el || !el.value) return null;
+  const o = el.selectedOptions[0]; const a = el.value.split('|');
+  return {from:a[0], to:a[1], months:Number(a[2]), label:o.dataset.label || o.textContent};
+}
+
+// ── payments ──
+function invPayments(inv) {
+  let p = inv.payments;
+  if (typeof p==='string') { try { p = JSON.parse(p); } catch(e) { p = []; } }
+  return Array.isArray(p) ? p : [];
+}
+function invPaid(inv) {
+  const p = invPayments(inv);
+  if (p.length) return p.reduce((s,x)=>s+Number(x.amount||0),0);
+  return inv.status==='paid' ? Number(inv.total||0) : 0;
+}
+function invBalance(inv) { return Math.max(0, Number(inv.total||0) - invPaid(inv)); }
+function invEff(inv) {
+  const p = invPayments(inv);
+  if (!p.length) return inv.status || 'unpaid';
+  const t = Number(inv.total||0), paid = invPaid(inv);
+  return paid >= t-0.5 ? 'paid' : paid>0 ? 'partial' : 'unpaid';
+}
+function invStatus(inv, carried) {
+  carried = carried || getCarriedIds();
+  const e = invEff(inv);
+  return (e!=='paid' && carried.has(inv.id)) ? 'carried' : e;
+}
+function payDetailText(p) {
+  const bits = [p.mode||'—'];
+  if (p.mode==='Cheque') {
+    bits.push('Cheque No. '+(p.cheque_no||'—') + (p.cheque_date ? ' dated '+fmtDMY(p.cheque_date) : ''));
+    if (p.bank) bits.push(p.bank);
+  } else if (p.ref) bits.push('Ref/UTR: '+p.ref);
+  if (p.notes) bits.push(p.notes);
+  return bits.join(' · ');
+}
+function invErrMsg(e) {
+  const m = String(e && e.message || e);
+  if (m.includes('PGRST204') || /column/i.test(m)) return 'One-time database update needed for billing periods & payments — please run the invoices SQL (alter table invoices …) in Supabase, then try again.';
+  return m;
+}
+
+function calcArrearsInterest(inv, asOfDate, rate) {
+  const from = inv.due_date || inv.invoice_date;
+  if (!from || !rate) return 0;
+  const days = Math.max(0, Math.floor((new Date(asOfDate) - new Date(from)) / 86400000));
+  return Math.round(invBalance(inv) * rate / 100 * days / 365);
+}
+function buildArrearsItems(flat, asOfDate, skipInvId=null, onlyFY=null) {
+  if (!flat || !asOfDate) return [];
+  const carried = getCarriedIds(skipInvId);
+  const f = String(flat).toLowerCase();
+  const pend = invoiceList.filter(i =>
+    i.id !== skipInvId && (i.flat||'').toLowerCase() === f &&
+    invEff(i) !== 'paid' && invBalance(i) > 0 && !carried.has(i.id) &&
+    i.invoice_date && i.invoice_date < asOfDate &&
+    (!onlyFY || getIndianFY(i.invoice_date) === onlyFY));
+  if (!pend.length) return [];
+  const principal = pend.reduce((s,i)=>s+invBalance(i),0);
+  const interest  = pend.reduce((s,i)=>s+calcArrearsInterest(i, asOfDate, invInterestRate),0);
+  const nums = pend.map(i=>i.invoice_no).filter(Boolean).join(', ');
+  const items = [{desc:`Arrears b/f (${nums})`, amt:principal, gst:0, kind:'arrears', ref_ids:pend.map(i=>i.id)}];
+  if (interest > 0) items.push({desc:`Interest on Arrears @ ${invInterestRate}% p.a. (up to ${fmtDMY(asOfDate)})`, amt:interest, gst:0, kind:'interest'});
+  return items;
+}
+
+// ── recurring charges ──
+function scaleTemplateAmt(amt, months) { return invBilling.basis==='month' ? Math.round(Number(amt||0)*(months||1)) : Number(amt||0); }
+function getActiveTemplateItems(months=1) {
+  return invTemplate.filter(t=>t.active).map(t=>({desc:t.desc, amt:scaleTemplateAmt(t.amt, months), gst:t.gst||0, rec:true}));
+}
+// Copies the recurring charges from a flat's most recent invoice (scaled if the period length differs)
+function itemsFromLastInvoice(flat, months) {
+  const f = String(flat||'').toLowerCase();
+  const cands = invoiceList.filter(i=>String(i.flat||'').toLowerCase()===f)
+    .sort((a,b)=>String(b.invoice_date||'').localeCompare(String(a.invoice_date||'')) || String(b.created_at||'').localeCompare(String(a.created_at||'')));
+  for (const inv of cands) {
+    const its = parseItems(inv).filter(it=>it.kind!=='arrears' && it.kind!=='interest' && it.rec!==false);
+    if (!its.length) continue;
+    const pm = Number(inv.period_months)||0;
+    const ratio = (pm && months && pm!==months) ? months/pm : 1;
+    return {src:inv.invoice_no, scaled:ratio!==1,
+      items: its.map(it=>({desc:it.desc, amt:Math.round(Number(it.amt||0)*ratio), gst:it.gst||0, rec:true}))};
+  }
+  return null;
+}
+function selectedPeriodMonths() { const p = readPeriodSel('iv-period'); return p ? p.months : (BILL_FREQ[invBilling.freq]||BILL_FREQ.monthly).m; }
+
+function loadItemsForFlat(flat) {
+  if (editInvIdx >= 0 || _invDirty) return;
+  const key = String(flat).toLowerCase();
+  if (_invLoadedFlat === key) return;
+  _invLoadedFlat = key;
+  const months = selectedPeriodMonths();
+  const r = itemsFromLastInvoice(flat, months);
+  invItems = r ? r.items : getActiveTemplateItems(months);
+  renderInvItems();
+  const note = $('iv-src-note');
+  if (note) {
+    note.style.display = 'block';
+    note.innerHTML = r ? `<i class="ti ti-copy"></i> Charges copied from this flat’s previous invoice <strong>${dashEsc(r.src)}</strong>${r.scaled?' and adjusted for the billing period':''}. Change anything that is different this time.`
+                       : '<i class="ti ti-template"></i> No earlier invoice for this flat — charges loaded from the society template.';
+  }
+}
+function invPeriodChanged() {
+  if (editInvIdx >= 0) return;
+  if (!_invDirty) { _invLoadedFlat = ''; const f = fv('iv-flat').trim(); invItems = getActiveTemplateItems(selectedPeriodMonths()); renderInvItems(); if (f) { loadItemsForFlat(f); refreshInvArrears(); } }
+  else toast('Period changed — please review the amounts', true);
+}
+
+// ── billing banner ──
+function renderBillBanner() {
+  const el = $('inv-bill-banner'); if (!el) return;
+  const per = currentPeriod();
+  const active = members.filter(m=>m.status!=='inactive');
+  if (!per || !active.length) { el.innerHTML = ''; return; }
+  const billed = new Set(invoiceList.filter(i=>i.period_from===per.from && i.period_to===per.to && !String(i.invoice_no||'').startsWith('ARR')).map(i=>String(i.flat||'').toLowerCase()));
+  const pending = active.filter(m=>!billed.has(String(m.flat||'').toLowerCase())).length;
+  const fl = (BILL_FREQ[invBilling.freq]||BILL_FREQ.monthly).l;
+  const settings = `<a onclick="openTemplateModal()" style="color:#2563eb;cursor:pointer;font-weight:600">Change billing settings</a>`;
+  el.innerHTML = pending===0
+    ? `<div class="sr-info" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534;margin-bottom:12px"><i class="ti ti-circle-check"></i> <strong>${fl} billing</strong> — all ${active.length} flats are billed for <strong>${per.label}</strong>. ${settings}</div>`
+    : `<div class="sr-info" style="background:#fffbeb;border-color:#fde68a;color:#92400e;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <span style="flex:1;min-width:230px"><i class="ti ti-calendar-event"></i> <strong>${fl} billing</strong> — invoices for <strong>${per.label}</strong> are pending for <strong>${pending} of ${active.length}</strong> flats. ${settings}</span>
+        <button class="btn btn-p" onclick="generateBulkInvoices()"><i class="ti ti-copy"></i> Generate ${per.label} Invoices</button></div>`;
+}
+
+// ── template / billing settings ──
+async function loadInvoiceTemplate() {
+  try {
+    const res = await GET('app_settings', `?id=eq.inv_template_${CS.id}`);
+    if (res.length && res[0].value) {
+      invTemplate = JSON.parse(res[0].value);
+    } else {
+      invTemplate = [
+        {desc:'Maintenance Charges',        amt:0, gst:0,  active:true},
+        {desc:'Municipal Charges Collection',amt:0, gst:0,  active:true},
+        {desc:'Compound Maintenance Charges',amt:0, gst:0,  active:true},
+        {desc:'Pest Control Charges',        amt:0, gst:18, active:true},
+        {desc:'Sinking Fund',                amt:0, gst:0,  active:true},
+        {desc:'NOC / Parking Charges',       amt:0, gst:0,  active:false},
+        {desc:'Repair & Maintenance Fund',   amt:0, gst:0,  active:true},
+        {desc:'Cultural Society Charges',    amt:0, gst:0,  active:false},
+      ];
+    }
+    try {
+      const r = await GET('app_settings', `?id=eq.inv_interest_${CS.id}`);
+      const v = r.length ? parseFloat(r[0].value) : NaN;
+      invInterestRate = isNaN(v) ? 12 : v;
+    } catch(e2) { invInterestRate = 12; }
+    try {
+      const b = await GET('app_settings', `?id=eq.inv_billing_${CS.id}`);
+      const o = b.length ? JSON.parse(b[0].value) : null;
+      invBilling = Object.assign({freq:'monthly', basis:'month', due_days:15}, o||{});
+    } catch(e3) { invBilling = {freq:'monthly', basis:'month', due_days:15}; }
+  } catch(e) { invTemplate = []; }
+}
+async function openTemplateModal() {
+  if (!invTemplate.length) await loadInvoiceTemplate();
+  renderTemplateItems();
+  sv('tmpl-interest', invInterestRate);
+  sv('tmpl-freq', invBilling.freq); sv('tmpl-basis', invBilling.basis); sv('tmpl-due', invBilling.due_days);
+  openModal('mo-inv-template');
+}
+async function saveInvoiceTemplate() {
+  try {
+    const upsert = async (key, val) => {
+      const ex = await GET('app_settings', `?id=eq.${key}`);
+      if (ex.length) await PATCH('app_settings', ex[0].id, {value: val}); else await POST('app_settings', {id:key, value:val});
+    };
+    await upsert(`inv_template_${CS.id}`, JSON.stringify(invTemplate));
+    let ir = parseFloat(fv('tmpl-interest')); if (isNaN(ir) || ir < 0) ir = 12;
+    invInterestRate = ir;
+    await upsert(`inv_interest_${CS.id}`, String(ir));
+    let dd = parseInt(fv('tmpl-due')); if (isNaN(dd) || dd < 0) dd = 15;
+    invBilling = {freq:fv('tmpl-freq')||'monthly', basis:fv('tmpl-basis')||'month', due_days:dd};
+    await upsert(`inv_billing_${CS.id}`, JSON.stringify(invBilling));
+    closeModal('mo-inv-template');
+    renderBillBanner();
+    toast('Template & billing settings saved ✓');
+  } catch(e) { toast('Error: '+e.message, false); }
+}
+
+// ── single invoice ──
+function openInvoiceModal(idx=-1) {
+  editInvIdx = idx;
+  const inv = idx>=0 ? invoiceList[idx] : null;
+  _invDirty = false; _invLoadedFlat = '';
+  populateWingSelect('iv-wing');
+  const today = billToday();
+  sv('iv-no', inv?.invoice_no || 'INV-'+new Date().getFullYear()+'-'+String(invoiceList.length+1).padStart(3,'0'));
+  sv('iv-date', inv?.invoice_date || today);
+  sv('iv-flat', inv?.flat); sv('iv-name', inv?.member_name);
+  sv('iv-due', inv ? inv.due_date : addDaysISO(today, Number(invBilling.due_days)||0));
+  sv('iv-notes', inv?.notes);
+  const ivHint=$('iv-member-hint'); if(ivHint){ivHint.style.display='none';}
+  const sn=$('iv-src-note'); if(sn) sn.style.display='none';
+  const per = inv ? inv.period_from : (currentPeriod()||{}).from;
+  $('iv-period').innerHTML = periodOptionsHTML(per, true);
+  if (inv?.items) { try { invItems = typeof inv.items==='string' ? JSON.parse(inv.items) : inv.items; } catch(e) { invItems=[]; } }
+  else invItems = getActiveTemplateItems(selectedPeriodMonths());
+  renderInvItems(); renderQuickBtns();
+  const an=$('iv-arrears-note'); if(an) an.style.display='none';
+  const ps=$('iv-paystat');
+  if (inv) {
+    const e=invEff(inv), c={paid:'#16a34a',partial:'#92400e',unpaid:'#991b1b'}[e]||'#64748b';
+    ps.innerHTML = `<strong style="color:${c}">${e.toUpperCase()}</strong> · Paid ₹${invPaid(inv).toLocaleString('en-IN')} · Balance ₹${invBalance(inv).toLocaleString('en-IN')} <span style="color:#94a3b8">(${invPayments(inv).length} payment${invPayments(inv).length!==1?'s':''})</span>`;
+  } else ps.innerHTML = '<span style="color:#64748b">Unpaid — save the invoice, then use “Record Payment”.</span>';
+  $('iv-pay-btn').style.display = inv ? '' : 'none';
+  $('inv-modal-title').textContent = idx>=0 ? 'Edit Invoice' : 'New Invoice';
+  openModal('mo-invoice');
+}
+function payFromEdit() {
+  if (editInvIdx < 0) { toast('Save the invoice first', false); return; }
+  const i = editInvIdx; closeModal('mo-invoice'); openInvPayModal(i);
+}
+async function saveInvoice() {
+  const flat=fv('iv-flat').trim(), no=fv('iv-no').trim();
+  if(!flat||!no){toast('Invoice no and flat required',false);return;}
+  if(!invItems.length){toast('Add at least one charge',false);return;}
+  const subtotal = invItems.reduce((s,it)=>s+Number(it.amt||0),0);
+  const gstTotal = invItems.reduce((s,it)=>s+Math.round(Number(it.amt||0)*Number(it.gst||0)/100),0);
+  const grand    = subtotal+gstTotal;
+  const per = readPeriodSel('iv-period');
+  const existing = editInvIdx>=0 ? invoiceList[editInvIdx] : null;
+  if (!existing && per) {
+    const dup = invoiceList.find(i=>String(i.flat||'').toLowerCase()===flat.toLowerCase() && i.period_from===per.from && i.period_to===per.to && !String(i.invoice_no||'').startsWith('ARR'));
+    if (dup && !confirm(`Flat ${flat} already has invoice ${dup.invoice_no} for ${per.label}.\n\nCreate another one anyway?`)) return;
+  }
+  const d = {
+    society_id:CS.id, invoice_no:no, flat, member_name:fv('iv-name'),
+    invoice_date:fv('iv-date')||null, due_date:fv('iv-due')||null,
+    items:JSON.stringify(invItems), subtotal, tax:gstTotal, total:grand, notes:fv('iv-notes'),
+    period_label: per?per.label:null, period_from: per?per.from:null, period_to: per?per.to:null, period_months: per?per.months:null
+  };
+  if (existing) {
+    const pays = invPayments(existing);
+    if (pays.length) { const t={total:grand, payments:pays}; d.status = invEff(t); d.amount_paid = invPaid(t); }
+  } else { d.status='unpaid'; d.payments=[]; d.amount_paid=0; }
+  try {
+    if (existing) await PATCH('invoices', existing.id, d); else await POST('invoices', d);
+    closeModal('mo-invoice'); renderInvoices(); toast('Invoice saved ✓');
+  } catch(e) { toast('Error: '+invErrMsg(e), false); }
+}
+
+// ── payments ──
+function invPayModeChanged() {
+  const m = fv('ip-mode');
+  document.querySelectorAll('#mo-inv-payment .ip-chq').forEach(e=>e.style.display = m==='Cheque' ? '' : 'none');
+  document.querySelectorAll('#mo-inv-payment .ip-ref').forEach(e=>e.style.display = (m==='Cheque'||m==='Cash') ? 'none' : '');
+}
+function openInvPayModal(idx) {
+  const inv = invoiceList[idx]; if (!inv) return;
+  payInvIdx = idx;
+  const legacyPaid = !invPayments(inv).length && inv.status==='paid';
+  sv('ip-date', billToday()); sv('ip-mode','Cheque');
+  sv('ip-amt', legacyPaid ? Number(inv.total||0) : invBalance(inv));
+  ['ip-chq-no','ip-chq-date','ip-bank','ip-ref','ip-notes'].forEach(k=>sv(k,''));
+  invPayModeChanged();
+  $('ip-sub').textContent = `${inv.invoice_no||''} · Flat ${inv.flat||''} · ${inv.member_name||''}`;
+  drawInvPaySummary();
+  openModal('mo-inv-payment');
+}
+function drawInvPaySummary() {
+  const inv = invoiceList[payInvIdx]; if (!inv) return;
+  const pays = invPayments(inv), e = invEff(inv);
+  const legacyPaid = !pays.length && inv.status==='paid';
+  $('ip-summary').innerHTML = `Invoice total <strong>₹${Number(inv.total||0).toLocaleString('en-IN')}</strong> · Paid <strong style="color:#16a34a">₹${invPaid(inv).toLocaleString('en-IN')}</strong> · Balance <strong style="color:#991b1b">₹${invBalance(inv).toLocaleString('en-IN')}</strong> · <strong>${e.toUpperCase()}</strong>` +
+    (legacyPaid ? '<div style="margin-top:6px;color:#92400e">This invoice was marked paid without payment details. Saving a payment below will add the details (and replace the old “paid” mark).</div>' : '');
+  $('ip-list').innerHTML = pays.length
+    ? `<div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:6px">Payments received</div>` +
+      `<table style="width:100%;border-collapse:collapse;font-size:12px">${pays.map((p,i)=>`<tr style="border-bottom:1px solid #f1f5f9">
+        <td style="padding:6px 4px;white-space:nowrap">${fmtDMY(p.date)}</td>
+        <td style="padding:6px 4px">${dashEsc(payDetailText(p))}</td>
+        <td style="padding:6px 4px;text-align:right;font-weight:700">₹${Number(p.amount||0).toLocaleString('en-IN')}</td>
+        <td style="padding:6px 4px;text-align:right"><button class="ab" style="color:#ef4444" title="Delete this payment" onclick="deleteInvPayment(${i})"><i class="ti ti-trash"></i></button></td></tr>`).join('')}</table>` : '';
+}
+async function saveInvPayment() {
+  const inv = invoiceList[payInvIdx]; if (!inv) return;
+  const amt = parseFloat(fv('ip-amt')), date = fv('ip-date'), mode = fv('ip-mode');
+  if (!date) { toast('Payment date is required', false); return; }
+  if (!(amt > 0)) { toast('Enter the amount received', false); return; }
+  if (mode==='Cheque' && !fv('ip-chq-no').trim()) { toast('Cheque number is required', false); return; }
+  const legacyPaid = !invPayments(inv).length && inv.status==='paid';
+  const bal = legacyPaid ? Number(inv.total||0) : invBalance(inv);
+  if (amt > bal + 0.5 && !confirm(`The amount (₹${amt.toLocaleString('en-IN')}) is more than the balance due (₹${bal.toLocaleString('en-IN')}).\n\nRecord it anyway?`)) return;
+  const pay = {date, mode, amount:amt};
+  if (mode==='Cheque') { pay.cheque_no = fv('ip-chq-no').trim(); if (fv('ip-chq-date')) pay.cheque_date = fv('ip-chq-date'); if (fv('ip-bank').trim()) pay.bank = fv('ip-bank').trim(); }
+  else if (mode!=='Cash' && fv('ip-ref').trim()) pay.ref = fv('ip-ref').trim();
+  if (fv('ip-notes').trim()) pay.notes = fv('ip-notes').trim();
+  const pays = (legacyPaid ? [] : invPayments(inv)).concat([pay]);
+  const t = {total:inv.total, payments:pays}, e = invEff(t);
+  const d = {payments:pays, amount_paid:invPaid(t), status:e, payment_mode:mode, paid_date: e==='paid' ? date : null};
+  try {
+    await PATCH('invoices', inv.id, d);
+    Object.assign(inv, d);
+    toast(e==='paid' ? 'Payment saved — invoice fully paid ✓' : 'Payment saved ✓');
+    closeModal('mo-inv-payment'); renderInvoices();
+  } catch(err) { toast('Error: '+invErrMsg(err), false); }
+}
+async function deleteInvPayment(i) {
+  const inv = invoiceList[payInvIdx]; if (!inv) return;
+  if (!confirm('Delete this payment entry?')) return;
+  const pays = invPayments(inv).filter((_,k)=>k!==i);
+  const t = {total:inv.total, payments:pays};
+  const e = pays.length ? invEff(t) : 'unpaid';
+  const d = {payments:pays, amount_paid:invPaid(t), status:e, paid_date: e==='paid' ? (pays[pays.length-1]||{}).date : null, payment_mode: pays.length ? pays[pays.length-1].mode : null};
+  try { await PATCH('invoices', inv.id, d); Object.assign(inv, d); sv('ip-amt', invBalance(inv)); drawInvPaySummary(); renderInvoices(); toast('Payment deleted'); }
+  catch(err) { toast('Error: '+invErrMsg(err), false); }
 }
 
 // ── MOBILE SIDEBAR ────────────────────────────────────────
