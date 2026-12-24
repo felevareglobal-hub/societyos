@@ -273,6 +273,15 @@ tr:hover td{background:#fafafa}
 .sr-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-bottom:1px solid #f1f5f9}
 .sr-tools input[type=text],.sr-tools input[type=date]{padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px}
 .sr-foot{padding:10px 16px;font-size:12px;font-weight:600;color:#334155;border-top:1px solid #f1f5f9;background:#f8fafc}
+
+.bk-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;padding:16px}
+.bk-opt{border:1px solid #e2e8f0;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;background:#fff}
+.bk-opt .t{font-size:14px;font-weight:700;color:#0f172a;display:flex;gap:8px;align-items:center}
+.bk-opt .t i{font-size:22px}
+.bk-opt p{font-size:12px;color:#64748b;line-height:1.5;margin:0;flex:1}
+.bk-prog{display:none;margin:0 16px 16px;padding:12px 14px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:11px;font-size:12px;color:#1e3a8a}
+.bk-bar{height:8px;border-radius:8px;background:#dbeafe;margin-top:8px;overflow:hidden}
+.bk-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#7c3aed);transition:width .2s}
 </style>
 </head>
 <body>
@@ -365,6 +374,8 @@ tr:hover td{background:#fafafa}
     <div class="sb-sec">Reports</div>
     <div class="ni" id="nav-reports" data-page="reports"><i class="ti ti-chart-bar"></i> Reports & Analytics</div>
     <div class="ni" id="nav-pricing" style="display:none" data-page="pricing"><i class="ti ti-crown"></i> Upgrade Plan</div>
+    <div class="sb-sec">Data</div>
+    <div class="ni" id="nav-backup" data-page="backup"><i class="ti ti-database-export"></i> Data Backup</div>
     <!-- Master Admin nav — injected by JS after login -->
     <div id="master-nav"></div>
     <div class="sb-bottom">
@@ -870,6 +881,10 @@ tr:hover td{background:#fafafa}
       <!-- STATUTORY REGISTER -->
       <div class="page" id="page-statutory">
         <div id="sr-root"></div>
+      </div>
+
+      <div class="page" id="page-backup">
+        <div id="bk-root"></div>
       </div>
 
       <!-- DIGITAL HELPDESK -->
@@ -2282,7 +2297,7 @@ const PAGE_TITLES = {
   payments:'Subscription Payments', 'signup-requests':'Sign Up Requests', actlog:'Activity Log',
   invoices:'Billing & E-Invoicing', collections:'E-Collections', tax:'E-Tax Records',
   minutes:'Minutes of Meeting', documents:'Documents Vault', statutory:'Statutory Register',
-  helpdesk:'Digital Helpdesk', staff:'Staff Attendance'
+  helpdesk:'Digital Helpdesk', staff:'Staff Attendance', backup:'Data Backup'
 };
 const PAGE_META = {
   dashboard: ()=> CS ? CS.name : 'Select a society',
@@ -2362,6 +2377,7 @@ function goPage(id) {
   if (id==='statutory')   renderStatutory();
   if (id==='helpdesk')    renderHelpdesk();
   if (id==='staff')       renderStaff();
+  if (id==='backup')      renderBackupPage();
   if (window.innerWidth<768) { closeSidebar(); }
 }
 
@@ -2932,6 +2948,7 @@ function refreshDashboard() {
     </div>`;
 
   html += planRenewCardHTML();
+  html += '<div id="dash-backup"></div>';
 
   // ── Master: platform tiles ──
   if (isMaster) {
@@ -3044,6 +3061,7 @@ function refreshDashboard() {
 
   root.innerHTML = html;
   fillRenewPrices();
+  fillBackupReminder();
 }
 
 // ═══════════════════════════════════════════════
@@ -7894,6 +7912,346 @@ async function deleteInvPayment(i) {
   const d = {payments:pays, amount_paid:invPaid(t), status:e, paid_date: e==='paid' ? (pays[pays.length-1]||{}).date : null, payment_mode: pays.length ? pays[pays.length-1].mode : null};
   try { await PATCH('invoices', inv.id, d); Object.assign(inv, d); sv('ip-amt', invBalance(inv)); drawInvPaySummary(); renderInvoices(); toast('Payment deleted'); }
   catch(err) { toast('Error: '+invErrMsg(err), false); }
+}
+
+
+// ═══════════════════════════════════════════════
+// DATA BACKUP  (society admin: own society · master: any society or all societies)
+// ═══════════════════════════════════════════════
+const BK_SOC_TABLES = [
+  ['members','Members'], ['dues','Maintenance Dues'], ['services','Services & AMC'], ['amenities','Amenities'],
+  ['notices','Notices & Complaints'], ['tenants','Tenants'], ['rent_records','Rent Records'], ['accounts','Accounts'],
+  ['fixed_deposits','Fixed Deposits'], ['invoices','Invoices'], ['collections','Collections'], ['tax_records','Tax Records'],
+  ['meeting_minutes','Meeting Minutes'], ['documents','Documents Vault'], ['statutory_register','Statutory Registers'],
+  ['helpdesk','Helpdesk Tickets'], ['staff','Staff'], ['staff_attendance','Staff Attendance']
+];
+const BK_HEAVY = {members:['photo_url'], tenants:['photo_url'], documents:['file_data']};  // base64 photos / files
+const BK_PAGE  = {documents:15, members:100, tenants:100};
+const BK_DOC_LIGHT = 'id,society_id,category,title,description,file_name,file_type,uploaded_by,tags,expiry_date,is_confidential,created_at';
+let bkBusy = false;
+
+// ── small helpers ──
+function bkStamp() { const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; }
+function bkSafe(s) { return String(s||'').replace(/[\\/:*?"<>|\r\n]+/g,'_').replace(/\s+/g,' ').trim().slice(0,60) || 'file'; }
+function bkStr(s) { return new TextEncoder().encode(s); }
+function bkDataUrlBytes(url) {
+  if (!url || typeof url!=='string') return null;
+  const i = url.indexOf(','); if (i<0) return null;
+  const meta = url.slice(0,i), body = url.slice(i+1);
+  try {
+    if (!/base64/i.test(meta)) return bkStr(decodeURIComponent(body));
+    const bin = atob(body), u = new Uint8Array(bin.length);
+    for (let k=0;k<bin.length;k++) u[k] = bin.charCodeAt(k);
+    return u;
+  } catch(e) { return null; }
+}
+function bkExtOf(url, fallback) { const m=/^data:([a-z]+\/[a-z0-9.+-]+)/i.exec(url||''); const t=(m&&m[1]||'').toLowerCase(); return ({'image/jpeg':'jpg','image/jpg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','application/pdf':'pdf'})[t] || fallback; }
+function bkDownload(blob, name) {
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 5000);
+}
+function bkSize(n) { return n>=1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB'; }
+
+// ── CSV ──
+function bkCell(v) {
+  if (v===null || v===undefined) return '';
+  if (typeof v==='object') v = JSON.stringify(v);
+  v = String(v);
+  return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
+}
+function bkCsv(rows, skip=[]) {
+  if (!rows.length) return '\uFEFFNo records';
+  const cols = [];
+  rows.forEach(r => Object.keys(r).forEach(k => { if (!cols.includes(k) && !skip.includes(k)) cols.push(k); }));
+  return '\uFEFF' + [cols.join(',')].concat(rows.map(r => cols.map(k=>bkCell(r[k])).join(','))).join('\r\n');
+}
+
+// ── ZIP (stored, no compression) ──
+const BK_CRC = (() => { const t=new Uint32Array(256); for (let n=0;n<256;n++){ let c=n; for (let k=0;k<8;k++) c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1); t[n]=c>>>0; } return t; })();
+function bkCrc32(u8) { let c=0xFFFFFFFF; for (let i=0;i<u8.length;i++) c = BK_CRC[(c^u8[i])&0xFF] ^ (c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function bkZip(files) {
+  const enc = new TextEncoder(), chunks = [], central = [];
+  let offset = 0;
+  const now = new Date();
+  const dt = ((now.getFullYear()-1980)<<9) | ((now.getMonth()+1)<<5) | now.getDate();
+  const tm = (now.getHours()<<11) | (now.getMinutes()<<5) | (now.getSeconds()>>1);
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = bkCrc32(f.data), size = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(8,0,true);
+    lh.setUint16(10,tm,true); lh.setUint16(12,dt,true); lh.setUint32(14,crc,true); lh.setUint32(18,size,true);
+    lh.setUint32(22,size,true); lh.setUint16(26,name.length,true); lh.setUint16(28,0,true);
+    chunks.push(new Uint8Array(lh.buffer), name, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true); ch.setUint16(10,0,true);
+    ch.setUint16(12,tm,true); ch.setUint16(14,dt,true); ch.setUint32(16,crc,true); ch.setUint32(20,size,true); ch.setUint32(24,size,true);
+    ch.setUint16(28,name.length,true); ch.setUint16(30,0,true); ch.setUint16(32,0,true); ch.setUint16(34,0,true); ch.setUint16(36,0,true);
+    ch.setUint32(38,0,true); ch.setUint32(42,offset,true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((s,c)=>s+c.length,0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(4,0,true); end.setUint16(6,0,true);
+  end.setUint16(8,files.length,true); end.setUint16(10,files.length,true);
+  end.setUint32(12,cdSize,true); end.setUint32(16,offset,true); end.setUint16(20,0,true);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], {type:'application/zip'});
+}
+
+// ── fetching (paged, so nothing is cut off at 1000 rows) ──
+async function bkFetchAll(table, filter, size=500) {
+  const out = []; let off = 0;
+  for (;;) {
+    const rows = await GET(table, `?${filter?filter+'&':''}order=id&limit=${size}&offset=${off}`);
+    out.push(...rows);
+    if (rows.length < size) break;
+    off += size;
+    if (off > 500000) break;
+  }
+  return out;
+}
+function bkStripHeavy(table, rows) {
+  const cols = BK_HEAVY[table]; if (!cols) return rows;
+  return rows.map(r => { const c = Object.assign({}, r); cols.forEach(k => { if (k in c) c[k] = null; }); return c; });
+}
+async function bkCollectSociety(soc, heavy, tick) {
+  const data = {society:soc, tables:{}, errors:{}, settings:[], admins:[]};
+  for (let i=0; i<BK_SOC_TABLES.length; i++) {
+    const [t,label] = BK_SOC_TABLES[i];
+    tick && tick(`${soc.name} — ${label}…`, i/ (BK_SOC_TABLES.length+2));
+    let rows = [];
+    try {
+      if (t==='documents' && !heavy) {
+        try { rows = await bkFetchAll(t, `society_id=eq.${soc.id}&select=${BK_DOC_LIGHT}`, 200); }
+        catch(e) { rows = bkStripHeavy(t, await bkFetchAll(t, `society_id=eq.${soc.id}`, BK_PAGE[t]||500)); }
+      } else {
+        rows = await bkFetchAll(t, `society_id=eq.${soc.id}`, BK_PAGE[t]||500);
+        if (!heavy) rows = bkStripHeavy(t, rows);
+      }
+    } catch(e) { data.errors[t] = String(e.message||e).slice(0,160); }
+    data.tables[t] = rows;
+  }
+  try { data.settings = (await GET('app_settings', `?id=like.*${soc.id}*`)).filter(r=>!/secret|token|password|otp/i.test(r.id)); } catch(e) { data.errors.app_settings = String(e.message||e).slice(0,160); }
+  try { data.admins = (await GET('admins', `?society_id=eq.${soc.id}`)).map(a=>({id:a.id,name:a.name,email:a.email,mobile:a.mobile,role:a.role,status:a.status,created_at:a.created_at})); } catch(e) { data.errors.admins = String(e.message||e).slice(0,160); }
+  return data;
+}
+async function bkCollectPlatform(tick) {
+  const out = {tables:{}, errors:{}};
+  const list = [['societies','Societies'],['plans','Plans'],['signup_requests','Sign-up Requests'],['activity_log','Activity Log (incl. subscription payments)'],['admins','Admins'],['app_settings','Settings']];
+  for (let i=0;i<list.length;i++) {
+    const [t,label] = list[i];
+    tick && tick(`Platform — ${label}…`, null);
+    try {
+      let rows = await bkFetchAll(t, '', 500);
+      if (t==='admins') rows = rows.map(a=>({id:a.id,name:a.name,email:a.email,mobile:a.mobile,role:a.role,society_id:a.society_id,status:a.status,created_at:a.created_at}));
+      if (t==='app_settings') rows = rows.filter(r=>!/secret|key|token|password|otp/i.test(r.id));
+      out.tables[t] = rows;
+    } catch(e) { out.errors[t] = String(e.message||e).slice(0,160); out.tables[t] = []; }
+  }
+  return out;
+}
+
+// ── building the files ──
+function bkWho() { return {name:CU?.name, email:CU?.email, role:CU?.role}; }
+function bkPayload(data, light) {
+  const tables = {}, counts = {};
+  Object.keys(data.tables).forEach(t => { tables[t] = light ? bkStripHeavy(t, data.tables[t]) : data.tables[t]; counts[t] = data.tables[t].length; });
+  return {app:'SocietyOS', format:1, kind:'society', created_at:new Date().toISOString(), created_by:bkWho(),
+          note:'Passwords and one-time codes are never included in a backup.', society:data.society, admins:data.admins, settings:data.settings, counts, errors:data.errors, tables};
+}
+function bkReadme(socName, kind) {
+  return `SocietyOS data backup\r\n=====================\r\nSociety : ${socName}\r\nCreated : ${new Date().toLocaleString('en-IN')}\r\nBy      : ${CU?.name||''} (${CU?.email||''})\r\n\r\n` +
+    (kind==='all'
+      ? `This ZIP holds every society on the platform:\r\n  <Society name>/backup.json   complete backup of that society (restorable)\r\n  <Society name>/csv/*.csv     the same data as spreadsheets (open in Excel)\r\n  _platform/                   societies, plans, sign-up requests, admins (without passwords), settings, activity log (subscription payments are recorded there)\r\n`
+      : `Contents:\r\n  backup.json   all records of the society (photos and document files are kept as separate files below)\r\n  csv/          one spreadsheet (CSV) per module - double-click to open in Excel\r\n  documents/    uploaded documents, as normal files\r\n  photos/       member and tenant photos\r\n`) +
+    `\r\nNotes\r\n-----\r\n* Passwords and one-time codes are never included.\r\n* Keep this file somewhere safe: a pen drive, an external disk or Google Drive.\r\n* To restore a backup, contact your SocietyOS administrator.\r\n`;
+}
+function bkSocietyFiles(data, prefix, o) {
+  const files = [], P = prefix ? prefix+'/' : '';
+  const soc = data.society;
+  files.push({name:P+'backup.json', data:bkStr(JSON.stringify(bkPayload(data, o.jsonLight), null, 1))});
+  BK_SOC_TABLES.forEach(([t,label]) => {
+    files.push({name:`${P}csv/${bkSafe(label)}.csv`, data:bkStr(bkCsv(data.tables[t]||[], BK_HEAVY[t]||[]))});
+  });
+  files.push({name:`${P}csv/Society.csv`, data:bkStr(bkCsv([soc]))});
+  if (o.files) {
+    (data.tables.documents||[]).forEach(d => {
+      const b = bkDataUrlBytes(d.file_data); if (!b) return;
+      const ext = bkExtOf(d.file_data, 'bin'), nm = bkSafe(d.file_name || d.title || 'document');
+      files.push({name:`${P}documents/${bkSafe(d.category||'Other')}/${String(d.id).slice(0,6)}_${/\.[a-z0-9]{2,5}$/i.test(nm)?nm:nm+'.'+ext}`, data:b});
+    });
+    ['members','tenants'].forEach(t => (data.tables[t]||[]).forEach(r => {
+      const b = bkDataUrlBytes(r.photo_url); if (!b) return;
+      const who = t==='members' ? r.name : r.tenant_name;
+      files.push({name:`${P}photos/${t}/${bkSafe((r.flat||'')+'_'+(who||'photo'))}.${bkExtOf(r.photo_url,'jpg')}`, data:b});
+    }));
+  }
+  if (!prefix) files.push({name:'README.txt', data:bkStr(bkReadme(soc.name,'one'))});
+  return files;
+}
+function bkCountSummary(data) {
+  return BK_SOC_TABLES.map(([t,l]) => ({label:l, n:(data.tables[t]||[]).length, err:data.errors[t]}));
+}
+
+// ── last-backup record & reminders ──
+async function bkLoadLast(key) { try { const r = await GET('app_settings', `?id=eq.${key}`); return r.length ? JSON.parse(r[0].value) : null; } catch(e) { return null; } }
+async function bkSaveLast(key, info) {
+  try {
+    const v = JSON.stringify(info), ex = await GET('app_settings', `?id=eq.${key}`);
+    if (ex.length) await PATCH('app_settings', ex[0].id, {value:v}); else await POST('app_settings', {id:key, value:v});
+  } catch(e) { console.warn('last backup not saved', e); }
+}
+function bkAge(iso) {
+  if (!iso) return {days:null, txt:'never', cls:'bad'};
+  const d = Math.floor((Date.now()-new Date(iso).getTime())/86400000);
+  return {days:d, txt: d<=0?'today':d===1?'yesterday':d+' days ago', cls: d<=7?'ok':d<=30?'warn':'bad'};
+}
+function fillBackupReminder() {
+  const el = $('dash-backup'); if (!el || !CU) return;
+  const master = CU.role==='master';
+  if (!master && !CS) return;
+  bkLoadLast(master ? 'last_backup_platform' : `last_backup_${CS.id}`).then(info => {
+    const a = bkAge(info?.at);
+    const el2 = $('dash-backup'); if (!el2) return;
+    el2.innerHTML = `<div class="dash-plan ${a.cls}" style="padding:10px 16px">
+      <div class="pi" style="width:36px;height:36px;font-size:18px"><i class="ti ti-database-export"></i></div>
+      <div class="pm"><div class="pt" style="font-size:13px">Data backup</div>
+        <div class="pd">${info ? `Last backup <b>${a.txt}</b> (${fmtLongDate(info.at.split('T')[0])})` : '<b>No backup taken yet</b> — keep a copy of your data on your PC.'}</div></div>
+      <div class="pbtn"><button class="b1" onclick="goPage('backup')"><i class="ti ti-download"></i> Back up now</button></div></div>`;
+  });
+}
+
+// ── page ──
+function bkTarget() {
+  if (CU?.role==='master') { const id = $('bk-soc')?.value; return allSocs.find(s=>s.id===id) || CS; }
+  return CS;
+}
+async function renderBackupPage() {
+  const root = $('bk-root'); if (!root) return;
+  const master = CU?.role==='master';
+  if (!master && !CS) { root.innerHTML = '<div class="card"><div class="empty" style="padding:30px">No society is linked to this account.</div></div>'; return; }
+  const opts = master ? allSocs.map(s=>`<option value="${s.id}" ${CS&&s.id===CS.id?'selected':''}>${dashEsc(s.name)}</option>`).join('') : '';
+  root.innerHTML = `
+    <div class="sr-info" style="background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a">
+      <strong><i class="ti ti-shield-check"></i> Keep your own copy of your data.</strong> Download a backup to your computer and keep it on a pen drive, external disk or Google Drive.
+      Backups never contain passwords or one-time codes.
+    </div>
+    <div id="bk-last"></div>
+    ${master ? `<div class="card" style="margin-bottom:14px">
+      <div class="card-head"><h3><i class="ti ti-world"></i> Back up ALL societies</h3></div>
+      <div style="padding:14px 16px;font-size:12px;color:#475569;line-height:1.6">
+        One ZIP with a folder for every society (complete backup + spreadsheets) and a <b>_platform</b> folder (societies, plans, sign-up requests, admins, settings and the activity log, which holds subscription payments).
+        <div style="margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="bk-heavy-all"> Include photos &amp; uploaded documents (much larger file)</label>
+          <button class="btn btn-p" id="bk-all-btn" onclick="bkRunAll()"><i class="ti ti-download"></i> Back up all ${allSocs.length} societies</button>
+        </div>
+        <div id="bk-all-last" style="margin-top:8px;font-size:11px;color:#64748b"></div>
+      </div></div>` : ''}
+    <div class="card">
+      <div class="card-head"><h3><i class="ti ti-building-community"></i> ${master?'Back up one society':'Back up '+dashEsc(CS.name)}</h3>
+        ${master?`<select id="bk-soc" onchange="bkSocChanged()" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;min-width:220px">${opts}</select>`:''}</div>
+      <div style="padding:12px 16px 0"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;font-size:12px;color:#475569"><input type="checkbox" id="bk-heavy" checked> Include member &amp; tenant photos and uploaded documents (larger file)</label></div>
+      <div class="bk-opts">
+        <div class="bk-opt"><div class="t"><i class="ti ti-file-code" style="color:#2563eb"></i> Complete backup <span class="badge bb">.json</span></div>
+          <p>Everything in a single file: members, dues, invoices, registers, documents and more. Best for safekeeping and for restoring your data later.</p>
+          <button class="btn btn-p" id="bk-json-btn" onclick="bkRunSociety('json')"><i class="ti ti-download"></i> Download complete backup</button></div>
+        <div class="bk-opt"><div class="t"><i class="ti ti-table-export" style="color:#16a34a"></i> Excel-ready backup <span class="badge bgr">.zip</span></div>
+          <p>One spreadsheet (CSV) for each module that opens in Excel, plus your uploaded documents and photos saved as normal files.</p>
+          <button class="btn" id="bk-zip-btn" style="color:#16a34a;border-color:#16a34a" onclick="bkRunSociety('zip')"><i class="ti ti-download"></i> Download Excel-ready backup</button></div>
+      </div>
+      <div class="bk-prog" id="bk-prog"><div id="bk-prog-t">Preparing…</div><div class="bk-bar"><i id="bk-prog-b"></i></div></div>
+      <div id="bk-summary"></div>
+    </div>`;
+  bkShowLast();
+}
+function bkSocChanged() { bkShowLast(); const s=$('bk-summary'); if (s) s.innerHTML=''; }
+async function bkShowLast() {
+  const soc = bkTarget(), el = $('bk-last'); if (!el || !soc) return;
+  const info = await bkLoadLast(`last_backup_${soc.id}`), a = bkAge(info?.at);
+  const col = {ok:['#f0fdf4','#bbf7d0','#166534'], warn:['#fffbeb','#fde68a','#92400e'], bad:['#fef2f2','#fecaca','#991b1b']}[a.cls];
+  el.innerHTML = `<div class="sr-info" style="background:${col[0]};border-color:${col[1]};color:${col[2]}"><i class="ti ti-clock"></i> ${info ? `Last backup of <b>${dashEsc(soc.name)}</b>: <b>${a.txt}</b> — ${new Date(info.at).toLocaleString('en-IN')} by ${dashEsc(info.by||'')} (${dashEsc(info.kind||'')}, ${dashEsc(info.size||'')})` : `<b>No backup has been taken yet</b> for ${dashEsc(soc.name)}.`}</div>`;
+  if (CU?.role==='master') {
+    const pl = await bkLoadLast('last_backup_platform'), b = $('bk-all-last');
+    if (b) b.innerHTML = pl ? `Last all-societies backup: <b>${bkAge(pl.at).txt}</b> — ${new Date(pl.at).toLocaleString('en-IN')} (${dashEsc(pl.size||'')}, ${pl.societies||0} societies)` : 'No all-societies backup taken yet.';
+  }
+}
+function bkUI(busy, text, pct) {
+  ['bk-json-btn','bk-zip-btn','bk-all-btn'].forEach(id => { const b=$(id); if (b) b.disabled = busy; });
+  const box = $('bk-prog'); if (!box) return;
+  box.style.display = busy ? 'block' : 'none';
+  if (text) $('bk-prog-t').textContent = text;
+  if (pct!=null) $('bk-prog-b').style.width = Math.round(pct*100)+'%';
+}
+function bkShowSummary(rows) {
+  const el = $('bk-summary'); if (!el) return;
+  const total = rows.reduce((s,r)=>s+r.n,0);
+  el.innerHTML = `<div style="padding:0 16px 16px"><div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:6px">✓ Backup downloaded — ${total.toLocaleString('en-IN')} records</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${rows.map(r=>`<span class="dash-pill" style="background:${r.err?'#fee2e2':r.n?'#dcfce7':'#f1f5f9'};color:${r.err?'#991b1b':r.n?'#166534':'#64748b'}" title="${dashEsc(r.err||'')}">${dashEsc(r.label)}: ${r.err?'not available':r.n}</span>`).join('')}</div></div>`;
+}
+
+// ── run: one society ──
+async function bkRunSociety(kind) {
+  if (bkBusy) return;
+  const soc = bkTarget(); if (!soc) { toast('Select a society first', false); return; }
+  if (CU?.role!=='master' && (!CS || soc.id!==CS.id)) { toast('You can only back up your own society', false); return; }
+  const heavy = $('bk-heavy')?.checked !== false;
+  bkBusy = true; bkUI(true, 'Starting…', 0);
+  try {
+    const data = await bkCollectSociety(soc, heavy, (t,p)=>bkUI(true,t,p));
+    bkUI(true, 'Building the file…', 0.92);
+    const base = `SocietyOS_${bkSafe(soc.name).replace(/ /g,'_')}_${bkStamp()}`;
+    let blob, fname;
+    if (kind==='json') {
+      blob = new Blob([JSON.stringify(bkPayload(data, !heavy), null, 1)], {type:'application/json'});
+      fname = base + '.json';
+    } else {
+      blob = bkZip(bkSocietyFiles(data, '', {jsonLight:true, files:heavy}));
+      fname = base + '.zip';
+    }
+    bkDownload(blob, fname);
+    const summary = bkCountSummary(data);
+    const total = summary.reduce((s,r)=>s+r.n,0);
+    await bkSaveLast(`last_backup_${soc.id}`, {at:new Date().toISOString(), by:CU.name, kind:kind==='json'?'complete .json':'Excel-ready .zip', size:bkSize(blob.size), records:total});
+    logActivity(CU.id, CU.name, CU.email, 'Data Backup', `${fname} — ${soc.name} — ${total} records`);
+    bkShowSummary(summary); bkShowLast();
+    toast(`✓ Backup downloaded (${bkSize(blob.size)})`);
+  } catch(e) { toast('Backup failed: '+(e.message||e), false); }
+  finally { bkBusy = false; bkUI(false); }
+}
+
+// ── run: all societies (master only) ──
+async function bkRunAll() {
+  if (bkBusy) return;
+  if (CU?.role!=='master') { toast('Only the Master Admin can back up all societies', false); return; }
+  const heavy = $('bk-heavy-all')?.checked === true;
+  bkBusy = true; bkUI(true, 'Starting…', 0);
+  try {
+    const socs = await GET('societies', '?order=name');
+    if (!socs.length) { toast('No societies found', false); return; }
+    if (!confirm(`Back up all ${socs.length} societies?` + (heavy ? '\n\nPhotos and documents are included, so this may take a while and the file can be large.' : ''))) return;
+    const files = [], used = new Set(); let records = 0;
+    for (let i=0; i<socs.length; i++) {
+      const soc = socs[i];
+      const data = await bkCollectSociety(soc, heavy, (t)=>bkUI(true, `Society ${i+1} of ${socs.length} — ${t}`, i/(socs.length+1)));
+      let folder = bkSafe(soc.name); if (used.has(folder)) folder += '_' + String(soc.id).slice(0,6); used.add(folder);
+      bkSocietyFiles(data, folder, {jsonLight:!heavy, files:false}).forEach(f=>files.push(f));
+      records += bkCountSummary(data).reduce((s,r)=>s+r.n,0);
+    }
+    bkUI(true, 'Platform data…', socs.length/(socs.length+1));
+    const plat = await bkCollectPlatform((t)=>bkUI(true,t,null));
+    files.push({name:'_platform/platform.json', data:bkStr(JSON.stringify({app:'SocietyOS',format:1,kind:'platform',created_at:new Date().toISOString(),created_by:bkWho(),errors:plat.errors,tables:plat.tables},null,1))});
+    Object.keys(plat.tables).forEach(t => files.push({name:`_platform/${t}.csv`, data:bkStr(bkCsv(plat.tables[t]))}));
+    files.push({name:'README.txt', data:bkStr(bkReadme('ALL SOCIETIES','all'))});
+    bkUI(true, 'Building the ZIP…', 0.97);
+    const blob = bkZip(files), fname = `SocietyOS_AllSocieties_${bkStamp()}.zip`;
+    bkDownload(blob, fname);
+    await bkSaveLast('last_backup_platform', {at:new Date().toISOString(), by:CU.name, kind:'all societies .zip', size:bkSize(blob.size), societies:socs.length, records});
+    logActivity(CU.id, CU.name, CU.email, 'Data Backup', `${fname} — ${socs.length} societies — ${records} records`);
+    bkShowLast();
+    toast(`✓ Backup of ${socs.length} societies downloaded (${bkSize(blob.size)})`);
+  } catch(e) { toast('Backup failed: '+(e.message||e), false); }
+  finally { bkBusy = false; bkUI(false); }
 }
 
 // ── MOBILE SIDEBAR ────────────────────────────────────────
