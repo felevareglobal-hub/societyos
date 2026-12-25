@@ -2133,10 +2133,10 @@ const KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 // ═══════════════════════════════════════════════
 // DB HELPERS
 // ═══════════════════════════════════════════════
-async function dbQ(table, query='', method='GET', body=null) {
+async function dbQ(table, query='', method='GET', body=null, prefer='return=representation') {
   const r = await fetch(`${URL}/rest/v1/${table}${query}`, {
     method,
-    headers: { 'apikey':KEY, 'Authorization':'Bearer '+KEY, 'Content-Type':'application/json', 'Prefer':'return=representation' },
+    headers: { 'apikey':KEY, 'Authorization':'Bearer '+KEY, 'Content-Type':'application/json', 'Prefer':prefer },
     body: body ? JSON.stringify(body) : null
   });
   const txt = await r.text();
@@ -2245,14 +2245,14 @@ function downloadCSV(rows, filename) {
     // Method 1: Blob + anchor (modern browsers)
     try {
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url  = URL.createObjectURL(blob);
+      const url  = window.URL.createObjectURL(blob);
       const a    = document.createElement('a');
       a.href     = url;
       a.download = filename;
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
-      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
+      setTimeout(() => { document.body.removeChild(a); window.URL.revokeObjectURL(url); }, 200);
       toast('CSV downloaded ✓');
       return;
     } catch(e1) {
@@ -7947,9 +7947,9 @@ function bkDataUrlBytes(url) {
 }
 function bkExtOf(url, fallback) { const m=/^data:([a-z]+\/[a-z0-9.+-]+)/i.exec(url||''); const t=(m&&m[1]||'').toLowerCase(); return ({'image/jpeg':'jpg','image/jpg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','application/pdf':'pdf'})[t] || fallback; }
 function bkDownload(blob, name) {
-  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  const a = document.createElement('a'), url = window.URL.createObjectURL(blob);
   a.href = url; a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 5000);
+  setTimeout(()=>{ window.URL.revokeObjectURL(url); a.remove(); }, 5000);
 }
 function bkSize(n) { return n>=1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB'; }
 
@@ -8162,6 +8162,21 @@ async function renderBackupPage() {
       </div>
       <div class="bk-prog" id="bk-prog"><div id="bk-prog-t">Preparing…</div><div class="bk-bar"><i id="bk-prog-b"></i></div></div>
       <div id="bk-summary"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head"><h3><i class="ti ti-database-import"></i> Restore from a backup</h3></div>
+      <div style="padding:14px 16px">
+        <div class="sr-info" style="background:#fffbeb;border-color:#fde68a;color:#92400e;margin-bottom:12px">
+          <strong>Restoring is safe:</strong> it <b>never deletes</b> anything, never changes your plan or login accounts, and always shows you what will change before it does anything.
+          ${master ? 'As Master Admin you can restore any society from a complete backup, or pick one society out of an all-societies ZIP.' : 'Use the complete backup (.json) of your own society, or the ZIP you downloaded.'}
+        </div>
+        <input type="file" id="bk-file" accept=".json,.zip,application/json,application/zip" onchange="bkRestoreFile(this)" style="font-size:12px">
+        <div id="bk-rs-pick" style="margin-top:10px"></div>
+        <div id="bk-rs-info" style="margin-top:10px"></div>
+        <div id="bk-rs-plan" style="margin-top:10px"></div>
+        <div class="bk-prog" id="bk-rs-prog" style="margin:12px 0 0"><div id="bk-rs-prog-t">Restoring…</div><div class="bk-bar"><i id="bk-rs-prog-b"></i></div></div>
+        <div id="bk-rs-result" style="margin-top:10px"></div>
+      </div>
     </div>`;
   bkShowLast();
 }
@@ -8252,6 +8267,239 @@ async function bkRunAll() {
     toast(`✓ Backup of ${socs.length} societies downloaded (${bkSize(blob.size)})`);
   } catch(e) { toast('Backup failed: '+(e.message||e), false); }
   finally { bkBusy = false; bkUI(false); }
+}
+
+
+// ═══════════════════════════════════════════════
+// RESTORE  (never deletes · never touches plan/expiry or logins · preview first)
+// ═══════════════════════════════════════════════
+const BK_RESTORE_ORDER = ['members','tenants','services','amenities','notices','dues','accounts','fixed_deposits','invoices','collections','tax_records','meeting_minutes','documents','statutory_register','helpdesk','staff','rent_records','staff_attendance'];
+const BK_RESTORE_LABEL = Object.assign({rent_records:'Rent Records'}, Object.fromEntries(BK_SOC_TABLES));
+let bkRestore = {candidates:[], backup:null, plan:null, busy:false};
+
+// ── reading a ZIP (our own, or one re-zipped by Windows / macOS) ──
+function bkUnzipList(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let i = u8.length - 22;
+  while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--;
+  if (i < 0) throw new Error('This does not look like a valid ZIP file.');
+  const n = dv.getUint16(i+10, true); let p = dv.getUint32(i+16, true);
+  const out = [], dec = new TextDecoder();
+  for (let k=0; k<n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('The ZIP file is damaged.');
+    const nl = dv.getUint16(p+28,true), el = dv.getUint16(p+30,true), cl = dv.getUint16(p+32,true);
+    out.push({name:dec.decode(u8.subarray(p+46, p+46+nl)), method:dv.getUint16(p+10,true), csize:dv.getUint32(p+20,true), lho:dv.getUint32(p+42,true)});
+    p += 46 + nl + el + cl;
+  }
+  return out;
+}
+async function bkEntryData(u8, e) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const start = e.lho + 30 + dv.getUint16(e.lho+26,true) + dv.getUint16(e.lho+28,true);
+  const data = u8.subarray(start, start + e.csize);
+  if (e.method === 0) return data;
+  if (e.method === 8 && typeof DecompressionStream !== 'undefined') {
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  throw new Error('This ZIP uses a compression format this browser cannot read. Please unzip it and choose the backup.json file inside.');
+}
+
+function bkRsMsg(id, html, kind) {
+  const c = {err:['#fef2f2','#fecaca','#991b1b'], ok:['#f0fdf4','#bbf7d0','#166534'], info:['#eff6ff','#bfdbfe','#1e3a8a'], warn:['#fffbeb','#fde68a','#92400e']}[kind||'info'];
+  const el = $(id); if (el) el.innerHTML = html ? `<div class="sr-info" style="background:${c[0]};border-color:${c[1]};color:${c[2]};margin:0">${html}</div>` : '';
+}
+function bkRsReset() {
+  bkRestore = {candidates:[], backup:null, plan:null, busy:false};
+  ['bk-rs-pick','bk-rs-info','bk-rs-plan','bk-rs-result'].forEach(id => { const el=$(id); if (el) el.innerHTML=''; });
+}
+
+async function bkRestoreFile(inp) {
+  const f = inp.files && inp.files[0];
+  bkRsReset(); if (!f) return;
+  try {
+    const buf = new Uint8Array(await f.arrayBuffer());
+    if (/\.zip$/i.test(f.name) || (buf[0]===0x50 && buf[1]===0x4b)) {
+      const entries = bkUnzipList(buf).filter(e => /(^|\/)backup\.json$/i.test(e.name) && !/^_platform\//i.test(e.name));
+      if (!entries.length) throw new Error('No SocietyOS society backup (backup.json) was found inside this ZIP.');
+      bkRestore.candidates = entries.map(e => ({label: e.name.includes('/') ? e.name.split('/')[0] : 'Backup in this ZIP', read: async () => JSON.parse(new TextDecoder().decode(await bkEntryData(buf, e)))}));
+    } else {
+      const txt = new TextDecoder().decode(buf);
+      bkRestore.candidates = [{label:'This file', read: async () => JSON.parse(txt)}];
+    }
+    if (bkRestore.candidates.length > 1) {
+      $('bk-rs-pick').innerHTML = `<label style="font-size:12px;font-weight:600;color:#475569">This ZIP holds ${bkRestore.candidates.length} societies — choose the one to restore:</label>
+        <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><select id="bk-rs-which" style="padding:7px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;min-width:240px">${bkRestore.candidates.map((c,i)=>`<option value="${i}">${dashEsc(c.label)}</option>`).join('')}</select>
+        <button class="btn btn-p" onclick="bkRestorePick(+$('bk-rs-which').value)">Use this society</button></div>`;
+    } else await bkRestorePick(0);
+  } catch(e) { bkRsMsg('bk-rs-info', '<b>Could not read this file.</b> ' + dashEsc(e.message||e), 'err'); }
+}
+
+async function bkRestorePick(i) {
+  bkRsMsg('bk-rs-info', ''); $('bk-rs-plan').innerHTML = ''; $('bk-rs-result').innerHTML = '';
+  let b;
+  try { b = await bkRestore.candidates[i].read(); }
+  catch(e) { bkRsMsg('bk-rs-info', '<b>This file is not a readable backup.</b> It may be damaged or may not be a SocietyOS backup.', 'err'); return; }
+  if (!b || b.app !== 'SocietyOS') { bkRsMsg('bk-rs-info', '<b>This is not a SocietyOS backup file.</b>', 'err'); return; }
+  if (b.kind !== 'society' || !b.society || !b.society.id || !b.tables) { bkRsMsg('bk-rs-info', '<b>This backup cannot be restored here.</b> Choose the complete backup (.json) of a society, not a platform file.', 'err'); return; }
+  if (CU?.role !== 'master' && (!CS || b.society.id !== CS.id)) {
+    bkRsMsg('bk-rs-info', `<b>This backup belongs to “${dashEsc(b.society.name||'another society')}”, not to your society.</b> For safety, you can only restore your own society’s backup.`, 'err'); return;
+  }
+  bkRestore.backup = b;
+  const counts = Object.values(b.tables).reduce((s,r)=>s+(r?.length||0),0);
+  const docs = b.tables.documents || [];
+  const light = docs.length>0 && docs.every(d=>!d.file_data);
+  bkRsMsg('bk-rs-info', `<b>${dashEsc(b.society.name)}</b> — backup created ${b.created_at ? new Date(b.created_at).toLocaleString('en-IN') : ''}${b.created_by?.name ? ' by '+dashEsc(b.created_by.name) : ''} · ${counts.toLocaleString('en-IN')} records` +
+    (light ? '<div style="margin-top:6px">This backup does not contain photos / document files. Existing photos and files in the system will be <b>kept as they are</b>.</div>' : ''), 'info');
+  await bkRestoreAnalyse();
+}
+
+function bkStable(v) {
+  if (v === null || v === undefined) return null;
+  if (Array.isArray(v)) return v.map(bkStable);
+  if (typeof v === 'object') { const o = {}; Object.keys(v).sort().forEach(k => o[k] = bkStable(v[k])); return o; }
+  return v;
+}
+function bkSameRow(table, a, b) {
+  const heavy = BK_HEAVY[table] || [];
+  return Object.keys(a).every(k => heavy.includes(k) || JSON.stringify(bkStable(a[k])) === JSON.stringify(bkStable(b[k])));
+}
+function bkRowsFromBackup(b, t) { return (b.tables[t] || []).filter(r => r && r.id && (!r.society_id || r.society_id === b.society.id)); }
+
+async function bkRestoreAnalyse() {
+  const b = bkRestore.backup; if (!b) return;
+  bkRsMsg('bk-rs-plan', '<i class="ti ti-loader"></i> Checking your current data…', 'info');
+  try {
+    const soc = b.society;
+    const exists = (await GET('societies', `?id=eq.${soc.id}`)).length > 0;
+    if (!exists && CU?.role !== 'master') { bkRsMsg('bk-rs-plan', 'Your society was not found in the system.', 'err'); return; }
+    const cur = exists ? await bkCollectSociety(soc, false, null) : {tables:{}, settings:[], errors:{}};
+    const plan = {exists, tables:{}, settings:{add:[],changed:[]}};
+    BK_RESTORE_ORDER.forEach(t => {
+      const have = new Map((cur.tables[t] || []).map(r => [r.id, r]));
+      const rows = bkRowsFromBackup(b, t), add = [], changed = [];
+      rows.forEach(r => { const c = have.get(r.id); if (!c) add.push(r); else if (!bkSameRow(t, r, c)) changed.push(r); });
+      plan.tables[t] = {total:rows.length, add, changed, err: cur.errors[t]};
+    });
+    const curSet = new Map((cur.settings || []).map(r => [r.id, r]));
+    (b.settings || []).filter(r => r && r.id && !/secret|token|password|otp|^last_backup/i.test(r.id)).forEach(r => {
+      const c = curSet.get(r.id); if (!c) plan.settings.add.push(r); else if (c.value !== r.value) plan.settings.changed.push(r);
+    });
+    bkRestore.plan = plan; bkDrawPlan();
+  } catch(e) { bkRsMsg('bk-rs-plan', '<b>Could not check your current data.</b> ' + dashEsc(e.message||e), 'err'); }
+}
+
+function bkPlanTotals(overwrite) {
+  const p = bkRestore.plan; let add = 0, chg = 0;
+  BK_RESTORE_ORDER.forEach(t => { add += p.tables[t].add.length; chg += p.tables[t].changed.length; });
+  add += p.settings.add.length; chg += p.settings.changed.length;
+  return {add, chg, write: add + (overwrite ? chg : 0)};
+}
+function bkDrawPlan() {
+  const p = bkRestore.plan, b = bkRestore.backup; if (!p) return;
+  const mode = document.querySelector('input[name="bk-mode"]:checked')?.value || 'add';
+  const ow = mode === 'overwrite', tot = bkPlanTotals(ow);
+  const rows = BK_RESTORE_ORDER.filter(t => p.tables[t].total).map(t => {
+    const x = p.tables[t];
+    return `<tr><td>${dashEsc(BK_RESTORE_LABEL[t]||t)}</td><td style="text-align:right">${x.total}</td>
+      <td style="text-align:right;font-weight:700;color:${x.add.length?'#166534':'#94a3b8'}">${x.add.length}</td>
+      <td style="text-align:right;font-weight:700;color:${x.changed.length?(ow?'#92400e':'#94a3b8'):'#94a3b8'}">${x.changed.length}${x.changed.length&&!ow?' <span style="font-weight:400;font-size:10px">(kept)</span>':''}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="empty">This backup has no records.</td></tr>';
+  const nothing = tot.write === 0 && p.exists;
+  $('bk-rs-plan').innerHTML = `
+    <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:6px">What would change</div>
+    <div class="tbl-wrap"><table><thead><tr><th>Module</th><th style="text-align:right">In backup</th><th style="text-align:right">Missing — will be added</th><th style="text-align:right">Different from backup</th></tr></thead><tbody>${rows}
+      ${(p.settings.add.length||p.settings.changed.length)?`<tr><td>Invoice &amp; billing settings</td><td style="text-align:right">${p.settings.add.length+p.settings.changed.length}</td><td style="text-align:right;font-weight:700;color:#166534">${p.settings.add.length}</td><td style="text-align:right;font-weight:700;color:${ow?'#92400e':'#94a3b8'}">${p.settings.changed.length}</td></tr>`:''}</tbody></table></div>
+    ${!p.exists ? `<div class="sr-info" style="background:#fffbeb;border-color:#fde68a;color:#92400e;margin:10px 0 0">This society no longer exists in the system. Restoring will <b>re-create the society “${dashEsc(b.society.name)}”</b> first. Login accounts are not part of a backup, so add an admin for it afterwards.</div>` : ''}
+    <div style="margin-top:12px;display:grid;gap:8px">
+      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:12px"><input type="radio" name="bk-mode" value="add" ${ow?'':'checked'} onchange="bkDrawPlan()" style="margin-top:3px">
+        <span><b>Add missing records only</b> <span style="color:#166534">(recommended)</span><br><span style="color:#64748b">Brings back anything that was deleted. Records that already exist are left exactly as they are.</span></span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:12px"><input type="radio" name="bk-mode" value="overwrite" ${ow?'checked':''} onchange="bkDrawPlan()" style="margin-top:3px">
+        <span><b>Add missing + put back the backup’s version of changed records</b><br><span style="color:#64748b">Also undoes edits made after the backup. Records created after the backup are kept. A safety copy of your current data is downloaded first.</span></span></label>
+    </div>
+    ${ow && tot.chg ? `<label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:12px;margin-top:10px;color:#92400e"><input type="checkbox" id="bk-rs-ok"> I understand that ${tot.chg} existing record(s) will be replaced by the backup’s version.</label>` : ''}
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn btn-p" id="bk-rs-go" onclick="bkRestoreRun()" ${nothing?'disabled':''}><i class="ti ti-database-import"></i> Restore now — add ${tot.add}${ow?' · replace '+tot.chg:''}</button>
+      ${nothing ? '<span style="font-size:12px;color:#166534">✓ Everything in this backup is already in your system — nothing to restore.</span>' : ''}
+    </div>`;
+}
+
+// ── writing ──
+async function bkWriteRows(table, rows, merge) {
+  const heavy = BK_HEAVY[table] || [], size = table==='documents' ? 5 : heavy.length ? 40 : 250;
+  const groups = new Map();
+  rows.forEach(r => {
+    const row = Object.assign({}, r);
+    heavy.forEach(k => { if (row[k] === null || row[k] === undefined) delete row[k]; });   // keep existing photos/files
+    const sig = Object.keys(row).sort().join(',');
+    if (!groups.has(sig)) groups.set(sig, []);
+    groups.get(sig).push(row);
+  });
+  let n = 0;
+  for (const g of groups.values()) {
+    for (let i=0; i<g.length; i+=size) {
+      const part = g.slice(i, i+size);
+      await dbQ(table, '?on_conflict=id', 'POST', part, `resolution=${merge?'merge-duplicates':'ignore-duplicates'},return=minimal`);
+      n += part.length;
+    }
+  }
+  return n;
+}
+
+async function bkRestoreRun() {
+  if (bkRestore.busy) return;
+  const b = bkRestore.backup, p = bkRestore.plan; if (!b || !p) return;
+  if (CU?.role !== 'master' && (!CS || b.society.id !== CS.id)) { toast('You can only restore your own society', false); return; }
+  const ow = document.querySelector('input[name="bk-mode"]:checked')?.value === 'overwrite';
+  const tot = bkPlanTotals(ow);
+  if (ow && tot.chg && !$('bk-rs-ok')?.checked) { toast('Please tick the box to confirm replacing records', false); return; }
+  if (!tot.write && p.exists) { toast('Nothing to restore'); return; }
+  if (!confirm(`Restore “${b.society.name}” from this backup?\n\n• ${tot.add} missing record(s) will be added` + (ow ? `\n• ${tot.chg} record(s) will be replaced by the backup’s version` : '') + `\n• Nothing will be deleted.` + (ow ? '\n\nA safety copy of your current data will be downloaded first.' : ''))) return;
+  bkRestore.busy = true;
+  const go = $('bk-rs-go'); if (go) go.disabled = true;
+  const prog = (t, pc) => { const bx=$('bk-rs-prog'); if (bx) bx.style.display='block'; $('bk-rs-prog-t').textContent=t; $('bk-rs-prog-b').style.width=Math.round(pc*100)+'%'; };
+  const result = [];
+  try {
+    if (ow && tot.chg) {
+      prog('Saving a safety copy of your current data…', 0.02);
+      const cur = await bkCollectSociety(b.society, true, null);
+      bkDownload(new Blob([JSON.stringify(bkPayload(cur, false), null, 1)], {type:'application/json'}), `SocietyOS_BeforeRestore_${bkSafe(b.society.name).replace(/ /g,'_')}_${bkStamp()}.json`);
+    }
+    if (!p.exists) { prog('Re-creating the society…', 0.05); await dbQ('societies', '?on_conflict=id', 'POST', [b.society], 'resolution=ignore-duplicates,return=minimal'); }
+    const steps = BK_RESTORE_ORDER.filter(t => p.tables[t].add.length || (ow && p.tables[t].changed.length));
+    for (let i=0; i<steps.length; i++) {
+      const t = steps[i], x = p.tables[t];
+      prog(`Restoring ${BK_RESTORE_LABEL[t]||t}…`, 0.1 + 0.85*i/Math.max(1,steps.length));
+      const r = {t, added:0, replaced:0, error:null};
+      try {
+        if (x.add.length) r.added = await bkWriteRows(t, x.add, false);
+        if (ow && x.changed.length) r.replaced = await bkWriteRows(t, x.changed, true);
+      } catch(e) { r.error = String(e.message||e).slice(0,200); }
+      result.push(r);
+    }
+    const sAdd = p.settings.add, sChg = ow ? p.settings.changed : [];
+    if (sAdd.length || sChg.length) {
+      const r = {t:'app_settings', added:0, replaced:0, error:null};
+      try { if (sAdd.length) r.added = await bkWriteRows('app_settings', sAdd.map(x=>({id:x.id, value:x.value})), false); if (sChg.length) r.replaced = await bkWriteRows('app_settings', sChg.map(x=>({id:x.id, value:x.value})), true); }
+      catch(e) { r.error = String(e.message||e).slice(0,200); }
+      result.push(r);
+    }
+    prog('Done', 1);
+    const failed = result.filter(r=>r.error), added = result.reduce((s,r)=>s+r.added,0), replaced = result.reduce((s,r)=>s+r.replaced,0);
+    $('bk-rs-result').innerHTML = `<div class="sr-info" style="background:${failed.length?'#fffbeb':'#f0fdf4'};border-color:${failed.length?'#fde68a':'#bbf7d0'};color:${failed.length?'#92400e':'#166534'};margin:0">
+      <b>${failed.length?'Restore finished with some problems':'✓ Restore complete'}</b> — ${added} record(s) added${ow?`, ${replaced} replaced`:''}.
+      <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${result.map(r=>`<span class="dash-pill" style="background:${r.error?'#fee2e2':'#dcfce7'};color:${r.error?'#991b1b':'#166534'}" title="${dashEsc(r.error||'')}">${dashEsc(BK_RESTORE_LABEL[r.t]||'Settings')}: ${r.error?'failed':r.added+(ow&&r.replaced?' +'+r.replaced+' replaced':'')}</span>`).join('')}</div>
+      ${failed.map(r=>`<div style="margin-top:6px;font-size:11px">⚠ ${dashEsc(BK_RESTORE_LABEL[r.t]||r.t)}: ${dashEsc(r.error)}</div>`).join('')}</div>`;
+    logActivity(CU.id, CU.name, CU.email, 'Data Restore', `${b.society.name} — ${added} added${ow?', '+replaced+' replaced':''}${failed.length?' — '+failed.length+' module(s) failed':''}`);
+    invTemplate = []; invoiceList = []; window._invFYInit = false;
+    if (CS && CS.id === b.society.id) { try { await loadSocData(); } catch(e) {} }
+    if (CU?.role === 'master') { try { allSocs = await GET('societies', '?order=name'); } catch(e) {} }
+    toast(failed.length ? 'Restore finished with some problems' : `✓ Restore complete — ${added} record(s) added${ow?', '+replaced+' replaced':''}`, !failed.length);
+    await bkRestoreAnalyse();
+  } catch(e) {
+    toast('Restore failed: ' + (e.message||e), false);
+    $('bk-rs-result').innerHTML = `<div class="sr-info" style="background:#fef2f2;border-color:#fecaca;color:#991b1b;margin:0"><b>Restore stopped.</b> ${dashEsc(e.message||e)}<br>Nothing was deleted. You can try again.</div>`;
+  } finally { bkRestore.busy = false; const bx = $('bk-rs-prog'); if (bx) bx.style.display = 'none'; }
 }
 
 // ── MOBILE SIDEBAR ────────────────────────────────────────
