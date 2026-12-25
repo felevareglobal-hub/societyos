@@ -418,7 +418,7 @@ tr:hover td{background:#fafafa}
         <div class="card">
           <div class="card-head"><h3 id="adm-lbl">Admins</h3><button class="btn btn-p" onclick="openAdminModal()"><i class="ti ti-plus"></i> Add Admin</button></div>
           <div class="tbl-wrap">
-            <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Society</th><th>Current Password</th><th>Actions</th></tr></thead>
+            <table><thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Role</th><th>Society</th><th>Current Password</th><th>Actions</th></tr></thead>
             <tbody id="adm-tbody"></tbody></table>
           </div>
         </div>
@@ -430,6 +430,10 @@ tr:hover td{background:#fafafa}
           <i class="ti ti-search" style="color:#94a3b8"></i>
           <input type="text" id="mem-search" placeholder="Search name, flat, mobile…" oninput="renderMembers()">
           <select id="mem-wing" onchange="renderMembers()"><option value="">All Wings</option></select>
+          <select id="mem-sort" onchange="renderMembers()" title="Sort the member list">
+            <option value="name">Sort: Name (A–Z)</option>
+            <option value="flat">Sort: Flat number (ascending)</option>
+          </select>
         </div>
         <div class="card">
           <div class="card-head">
@@ -2766,7 +2770,7 @@ async function renderAdmins() {
     const sm={};  socs.forEach(s=>sm[s.id]=s.name);
     $('adm-lbl').textContent=admins.length+' Admin'+(admins.length!==1?'s':'');
     const tb=$('adm-tbody');
-    if (!admins.length){tb.innerHTML='<tr><td colspan="5" class="empty">No admins found</td></tr>';return;}
+    if (!admins.length){tb.innerHTML='<tr><td colspan="7" class="empty">No admins found</td></tr>';return;}
     tb.innerHTML=admins.map(a=>`<tr>
       <td style="font-weight:600">${a.name}</td>
       <td style="font-size:11px">${a.email}</td>
@@ -3075,13 +3079,25 @@ function populateWingSelect(id) {
   if (mw) { const cur = mw.value; mw.innerHTML = w.map(x=>`<option>${x}</option>`).join(''); if (cur) mw.value = cur; }
   if (fw) { const cur = fw.value; fw.innerHTML = '<option value="">All Wings</option>'+w.map(x=>`<option>${x}</option>`).join(''); fw.value = cur; }
 }
+
+// natural comparison: 9 < 12 < 101 < 1001, A-5 < A-12, case-insensitive
+function memNatCmp(a, b) {
+  return String(a==null?'':a).trim().localeCompare(String(b==null?'':b).trim(), undefined, {numeric:true, sensitivity:'base'});
+}
+// mode 'name' = alphabetical (A–Z) · mode 'flat' = by wing, then flat number (ascending)
+function sortMembersList(list, mode) {
+  const arr = list.slice();
+  if (mode === 'flat') arr.sort((a,b) => memNatCmp(a.wing,b.wing) || memNatCmp(a.flat,b.flat) || memNatCmp(a.name,b.name));
+  else                 arr.sort((a,b) => memNatCmp(a.name,b.name) || memNatCmp(a.wing,b.wing) || memNatCmp(a.flat,b.flat));
+  return arr;
+}
 function renderMembers() {
   populateWingSelect();
   const q=(fv('mem-search')||'').toLowerCase(), wf=fv('mem-wing');
-  const fl=members.filter(m=>{
+  const fl=sortMembersList(members.filter(m=>{
     const t=(m.name+m.flat+m.wing+(m.mobile||'')+(m.email||'')).toLowerCase();
     return(!q||t.includes(q))&&(!wf||m.wing===wf);
-  });
+  }), fv('mem-sort')||'name');
   $('mem-lbl').textContent=fl.length+' Member'+(fl.length!==1?'s':'');
   const tb=$('mem-tbody');
   if(!fl.length){tb.innerHTML='<tr><td colspan="7" class="empty">No members found</td></tr>';return;}
@@ -3745,7 +3761,7 @@ function exportReportCSV(type) {
     filename=`services_${CS?.name||'society'}`;
   } else if (type==='members') {
     rows=[['Flat','Name','Mobile','Email','Type','Status','Move-In','Parking','Vehicle 1','Vehicle 2']];
-    members.forEach(m=>rows.push([m.wing+'-'+m.flat,m.name,m.mobile||'',m.email||'',m.ownership||'',m.status||'',m.move_in||'',m.parking_slot||'',m.vehicle1_no||'',m.vehicle2_no||'']));
+    sortMembersList(members, fv('mem-sort')||'name').forEach(m=>rows.push([m.wing+'-'+m.flat,m.name,m.mobile||'',m.email||'',m.ownership||'',m.status||'',m.move_in||'',m.parking_slot||'',m.vehicle1_no||'',m.vehicle2_no||'']));
     filename=`members_${CS?.name||'society'}`;
   } else if (type==='pl-income') {
     rows=[['Date','Category','Description','From','Mode','Amount']];
@@ -6512,7 +6528,7 @@ async function confirmBulkGenerate() {
   const active = members.filter(m=>m.status!=='inactive');
   if (!active.length) { toast('No active members found', false); return; }
   const billed = bulkBilledSet(p);
-  const todo = active.filter(m=>!billed.has(String(m.flat||'').toLowerCase()));
+  const todo = sortMembersList(active.filter(m=>!billed.has(String(m.flat||'').toLowerCase())), 'flat');
   if (!todo.length) { toast('All flats are already billed for '+p.label, true); return; }
   if (!bulkItems.length && source==='template') { toast('No charge heads in the template. Please set up the template first.', false); return; }
   if (!confirm(`Generate ${todo.length} invoice(s) for ${p.label}?` + (active.length-todo.length ? `\n(${active.length-todo.length} flat(s) already billed will be skipped.)` : '') +
