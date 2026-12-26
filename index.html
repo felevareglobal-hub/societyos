@@ -3081,6 +3081,7 @@ function populateWingSelect(id) {
 }
 
 // natural comparison: 9 < 12 < 101 < 1001, A-5 < A-12, case-insensitive
+let repMemSort = 'name';   // order used by Reports → Member Directory
 function memNatCmp(a, b) {
   return String(a==null?'':a).trim().localeCompare(String(b==null?'':b).trim(), undefined, {numeric:true, sensitivity:'base'});
 }
@@ -3729,11 +3730,19 @@ async function reportMembers(rc) {
       <div class="sc"><div class="lb">Vehicles Registered</div><div class="vl">${vehicles}</div></div>
     </div>
     <div class="card">
-      <div class="card-head"><h3>Member Directory</h3><button class="btn btn-sm" onclick="exportReportCSV('members')"><i class="ti ti-download"></i> Export CSV</button></div>
+      <div class="card-head"><h3>Member Directory</h3>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:12px;color:#64748b;display:flex;align-items:center;gap:6px">Sort by
+            <select id="rep-mem-sort" onchange="repMemSort=this.value;reportMembers($('report-content'))" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#fff">
+              <option value="name" ${repMemSort==='name'?'selected':''}>Name (A–Z)</option>
+              <option value="flat" ${repMemSort==='flat'?'selected':''}>Flat number (ascending)</option>
+            </select></label>
+          <button class="btn btn-sm" onclick="exportReportCSV('members', repMemSort)"><i class="ti ti-download"></i> Export CSV</button>
+        </div></div>
       <div class="tbl-wrap">
         <table><thead><tr><th>Flat</th><th>Name</th><th>Mobile</th><th>Email</th><th>Type</th><th>Status</th><th>Move-In</th><th>Parking</th><th>Vehicles</th></tr></thead>
         <tbody>
-          ${members.length ? members.map(m=>`<tr>
+          ${members.length ? sortMembersList(members, repMemSort).map(m=>`<tr>
             <td style="font-weight:600">${m.wing}-${m.flat}</td>
             <td>${m.name}</td>
             <td style="font-size:11px">${m.mobile||'—'}</td>
@@ -3749,7 +3758,7 @@ async function reportMembers(rc) {
     </div>`;
 }
 
-function exportReportCSV(type) {
+function exportReportCSV(type, sortMode) {
   let rows=[], filename='';
   if (type==='dues') {
     rows=[['Flat','Month','Amount','Due Date','Status','Payment Mode','Paid Date']];
@@ -3761,8 +3770,9 @@ function exportReportCSV(type) {
     filename=`services_${CS?.name||'society'}`;
   } else if (type==='members') {
     rows=[['Flat','Name','Mobile','Email','Type','Status','Move-In','Parking','Vehicle 1','Vehicle 2']];
-    sortMembersList(members, fv('mem-sort')||'name').forEach(m=>rows.push([m.wing+'-'+m.flat,m.name,m.mobile||'',m.email||'',m.ownership||'',m.status||'',m.move_in||'',m.parking_slot||'',m.vehicle1_no||'',m.vehicle2_no||'']));
-    filename=`members_${CS?.name||'society'}`;
+    const memMode = sortMode || fv('mem-sort') || 'name';
+    sortMembersList(members, memMode).forEach(m=>rows.push([m.wing+'-'+m.flat,m.name,m.mobile||'',m.email||'',m.ownership||'',m.status||'',m.move_in||'',m.parking_slot||'',m.vehicle1_no||'',m.vehicle2_no||'']));
+    filename=`members_${CS?.name||'society'}_by_${memMode==='flat'?'flat_number':'name'}`;
   } else if (type==='pl-income') {
     rows=[['Date','Category','Description','From','Mode','Amount']];
     accounts.filter(a=>a.type==='income').forEach(a=>rows.push([a.date,a.category,a.description,a.vendor_or_from||'',a.payment_mode||'',a.amount]));
